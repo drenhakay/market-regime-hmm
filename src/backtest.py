@@ -32,23 +32,39 @@ def _filtered_probs(model: GaussianHMM, X_seq: np.ndarray, n_past: int) -> np.nd
     return np.exp(alpha[n_past:] - logsumexp(alpha[n_past:], axis=1, keepdims=True))
 
 
-def walk_forward_states(X: np.ndarray, dates: pd.DatetimeIndex, min_train: int = 1000,
-                        step: int = 21, n_states: int = 3,
-                        stickiness: float = 0.0) -> pd.DataFrame:
+def walk_forward_states(X: np.ndarray,
+                        dates: pd.DatetimeIndex,
+                        min_train: int = 1000,
+                        step: int = 21,
+                        n_states: int = 3,
+                        stickiness: float = 0.0,
+                        seed: int = 0,
+                        rank_col: int = FEATURE_COLS.index('Vol20'),
+                        ret_col: int = FEATURE_COLS.index('Return'),
+                        return_params: bool = False
+                        ) -> pd.DataFrame | tuple[pd.DataFrame, dict]:
     """
     Expanding-window walk-forward state inference.
 
     Each model is fit on X[:t] and forward-filters the next `step` days, with its states
-    re-ranked by volatility; t then moves forward and the model is refit.
+    re-ranked by the mean of column rank_col; t then moves forward and the model is refit.
     Ranked states, probabilities and next-day return forecast (mu, sigma) as a DataFrame
     indexed by date.
+
+    With return_params, also return a dict of each refit's parameters in ranked state order,
+    keyed by refit_date.
     """
     pieces = []
+    means = []
+    transmat = []
+    covars = []
+    startprob = []
+    refit_date = []
+
     t = min_train
-    r = FEATURE_COLS.index('Return')
     while t < len(X):
-        model = fit_hmm(X[:t], n_states=n_states, stickiness=stickiness)
-        mapping = label_states(model)                            # raw -> vol rank, this fit
+        model = fit_hmm(X[:t], n_states=n_states, stickiness=stickiness, seed=seed)
+        mapping = label_states(model, rank_col)                  # raw -> vol rank, this fit
         end = min(t + step, len(X))
         # one forward pass over past + new block; filtered probs for days t..end-1
         probs = _filtered_probs(model, X[:end], n_past=t)
@@ -59,19 +75,39 @@ def walk_forward_states(X: np.ndarray, dates: pd.DatetimeIndex, min_train: int =
         state = ranked.argmax(axis=1)
         # P(state tomorrow | data to today), raw order
         weights = probs @ model.transmat_
-        mu_k = model.means_[:, r]
-        var_k = model.covars_[:, r, r]
+        mu_k = model.means_[:, ret_col]
+        var_k = model.covars_[:, ret_col, ret_col]
         mu = weights @ mu_k
         sigma_sqr = weights @ (var_k + mu_k ** 2) - mu ** 2
         sigma = np.sqrt(sigma_sqr) / 100
         mu = mu / 100
+
+        means.append(model.means_[order])
+        transmat.append(model.transmat_[np.ix_(order, order)])
+        covars.append(model.covars_[order])
+        startprob.append(model.startprob_[order])
+        refit_date.append(dates[t])
+
         frame = pd.DataFrame(ranked, index=dates[t:end], columns=[f'p{n}' for n in range(n_states)])
         frame['state'] = state
         frame['mu'] = mu
         frame['sigma'] = sigma
         pieces.append(frame)
         t = end
-    return pd.concat(pieces).sort_index()
+
+    frame = pd.concat(pieces).sort_index()
+
+    if return_params:
+        params = {
+            'refit_date': pd.DatetimeIndex(refit_date),
+            'transmat': np.array(transmat),
+            'means': np.array(means),
+            'covars': np.array(covars),
+            'startprob': np.array(startprob)
+        }
+        return (frame, params)
+
+    return frame
 
 
 def overlay(states: pd.Series, next_day_ret: pd.Series, exposure_map: dict) -> pd.DataFrame:

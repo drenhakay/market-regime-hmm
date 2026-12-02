@@ -30,13 +30,13 @@ def fit_hmm(X: np.ndarray, n_states: int = 3, seed: int = 0, n_restarts: int = 8
     return max(fits, key=lambda x: x[0])[1]
 
 
-def label_states(model: GaussianHMM) -> dict[int, int]:
+def label_states(model: GaussianHMM,
+                 rank_col: int = FEATURE_COLS.index('Vol20')) -> dict[int, int]:
     """
-    Mapping {raw_state: ranked_state}, with states ordered by mean Vol20 (0 = calmest,
+    Mapping {raw_state: ranked_state}, with states ordered by mean of rank_col (0 = calmest,
     n-1 = most volatile). Raw state ids are arbitrary and can permute between fits.
     """
-    vol_col = FEATURE_COLS.index('Vol20')
-    means = model.means_[:, vol_col]
+    means = model.means_[:, rank_col]
     order = np.argsort(means)
     mapping = {raw: rank for rank, raw in enumerate(order)}
     return mapping
