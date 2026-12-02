@@ -32,11 +32,11 @@ def market_inputs(ticker: str, end: str | None = None, min_train: int = 1000) ->
     start = max([dates[0]] + [s.dropna().index[0] for s in inputs])
 
     if end is None:
-        end = dates[-1]
+        last = dates[-1]
     else:
-        end = pd.Timestamp(end)
+        last = pd.Timestamp(end)
 
-    dates = dates[(dates >= start) & (dates <= end)]
+    dates = dates[(dates >= start) & (dates <= last)]
 
     assert all(np.isfinite(np.log(s.reindex(dates))).all() for s in inputs), "gap in inputs"
 
