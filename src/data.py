@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DATA_DIR = Path(__file__).resolve().parent.parent / 'data'
 DATA_DIR.mkdir(exist_ok=True)
 
 # AbsReturn dropped: it is a function of Return, so the full covariance goes singular
@@ -14,12 +14,13 @@ FEATURE_COLS: list[str] = ['Return', 'Vol20', 'Range']
 
 
 # end is exclusive in yfinance
-def load_prices(ticker: str = "^GSPC", start: str = "2000-01-01",
-                end: str = "2026-09-10") -> pd.DataFrame:
+def load_prices(
+    ticker: str = '^GSPC', start: str = '2000-01-01', end: str = '2026-09-10'
+) -> pd.DataFrame:
     """
     Download daily OHLC (auto-adjusted) from yfinance; cache to data/ as parquet.
     """
-    cache = DATA_DIR / f"{ticker}.parquet"
+    cache = DATA_DIR / f'{ticker}.parquet'
     if cache.exists():
         return pd.read_parquet(cache)
     else:
@@ -42,11 +43,13 @@ def build_features(prices: pd.DataFrame) -> pd.DataFrame:
     log_ret = np.log(close).diff() * 100
     vol_20 = log_ret.rolling(20).std()
     log_range = np.log(prices['High'] / prices['Low']) * 100
-    features = pd.DataFrame({
-        'Return': log_ret,
-        'Vol20': vol_20,
-        'Range': log_range,
-    })
+    features = pd.DataFrame(
+        {
+            'Return': log_ret,
+            'Vol20': vol_20,
+            'Range': log_range,
+        }
+    )
     features = features.dropna()
     return features
 
@@ -71,8 +74,9 @@ def std_features(prices: pd.DataFrame) -> pd.DataFrame:
 FEATURE_SETS = {'current': build_features, 'std': std_features}
 
 
-def emissions(prices: pd.DataFrame,
-              feature_set: str = 'current') -> tuple[np.ndarray, pd.DatetimeIndex, pd.Series]:
+def emissions(
+    prices: pd.DataFrame, feature_set: str = 'current'
+) -> tuple[np.ndarray, pd.DatetimeIndex, pd.Series]:
     """
     Feature matrix X, its dates and next_day_ret, aligned so row i is known at the close of
     dates[i] and next_day_ret[i] is the simple return from close[i] to close[i+1].
@@ -103,6 +107,6 @@ def ewma_var(close: pd.Series, lam: float = 0.94) -> pd.Series:
     EWMA daily variance of log returns
     """
     r = np.log(close).diff()
-    r2 = r ** 2
+    r2 = r**2
     blend = r2.ewm(alpha=1 - lam, adjust=False).mean()
     return blend

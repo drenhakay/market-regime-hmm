@@ -1,13 +1,14 @@
 from __future__ import annotations
 
+from itertools import groupby
+
 import numpy as np
 import pandas as pd
 from hmmlearn.hmm import GaussianHMM
 from scipy.special import logsumexp
-from itertools import groupby
 
-from src.hmm import fit_hmm, label_states
 from src.data import FEATURE_COLS
+from src.hmm import fit_hmm, label_states
 
 
 def _filtered_probs(model: GaussianHMM, X_seq: np.ndarray, n_past: int) -> np.ndarray:
@@ -16,7 +17,7 @@ def _filtered_probs(model: GaussianHMM, X_seq: np.ndarray, n_past: int) -> np.nd
 
     One log-space forward pass over X_seq; returns P(state | rows 0..i).
     """
-    framelogprob = model._compute_log_likelihood(X_seq)          # (T, K) emission log-probs
+    framelogprob = model._compute_log_likelihood(X_seq)  # (T, K) emission log-probs
     # zero probs give -inf, which is fine
     with np.errstate(divide='ignore'):
         log_startprob = np.log(model.startprob_)
@@ -24,7 +25,7 @@ def _filtered_probs(model: GaussianHMM, X_seq: np.ndarray, n_past: int) -> np.nd
 
     T = framelogprob.shape[0]
     alpha = np.empty_like(framelogprob)
-    alpha[0] = log_startprob + framelogprob[0]                   # P(z_0, x_0)
+    alpha[0] = log_startprob + framelogprob[0]  # P(z_0, x_0)
     for i in range(1, T):
         # alpha[i, j] = logsumexp_k(alpha[i-1, k] + log P(k -> j)) + emission log-prob[i, j]
         alpha[i] = logsumexp(alpha[i - 1][:, None] + log_transmat, axis=0) + framelogprob[i]
@@ -32,17 +33,18 @@ def _filtered_probs(model: GaussianHMM, X_seq: np.ndarray, n_past: int) -> np.nd
     return np.exp(alpha[n_past:] - logsumexp(alpha[n_past:], axis=1, keepdims=True))
 
 
-def walk_forward_states(X: np.ndarray,
-                        dates: pd.DatetimeIndex,
-                        min_train: int = 1000,
-                        step: int = 21,
-                        n_states: int = 3,
-                        stickiness: float = 0.0,
-                        seed: int = 0,
-                        rank_col: int = FEATURE_COLS.index('Vol20'),
-                        ret_col: int = FEATURE_COLS.index('Return'),
-                        return_params: bool = False
-                        ) -> pd.DataFrame | tuple[pd.DataFrame, dict]:
+def walk_forward_states(
+    X: np.ndarray,
+    dates: pd.DatetimeIndex,
+    min_train: int = 1000,
+    step: int = 21,
+    n_states: int = 3,
+    stickiness: float = 0.0,
+    seed: int = 0,
+    rank_col: int = FEATURE_COLS.index('Vol20'),
+    ret_col: int = FEATURE_COLS.index('Return'),
+    return_params: bool = False,
+) -> pd.DataFrame | tuple[pd.DataFrame, dict]:
     """
     Expanding-window walk-forward state inference.
 
@@ -64,13 +66,13 @@ def walk_forward_states(X: np.ndarray,
     t = min_train
     while t < len(X):
         model = fit_hmm(X[:t], n_states=n_states, stickiness=stickiness, seed=seed)
-        mapping = label_states(model, rank_col)                  # raw -> vol rank, this fit
+        mapping = label_states(model, rank_col)  # raw -> vol rank, this fit
         end = min(t + step, len(X))
         # one forward pass over past + new block; filtered probs for days t..end-1
         probs = _filtered_probs(model, X[:end], n_past=t)
         # same mapping as an array, for indexing
         lut = np.array([mapping[k] for k in range(n_states)])
-        order = np.argsort(lut)                                  # rank -> raw column
+        order = np.argsort(lut)  # rank -> raw column
         ranked = probs[:, order]
         state = ranked.argmax(axis=1)
         # P(state tomorrow | data to today), raw order
@@ -78,7 +80,7 @@ def walk_forward_states(X: np.ndarray,
         mu_k = model.means_[:, ret_col]
         var_k = model.covars_[:, ret_col, ret_col]
         mu = weights @ mu_k
-        sigma_sqr = weights @ (var_k + mu_k ** 2) - mu ** 2
+        sigma_sqr = weights @ (var_k + mu_k**2) - mu**2
         sigma = np.sqrt(sigma_sqr) / 100
         mu = mu / 100
 
@@ -103,7 +105,7 @@ def walk_forward_states(X: np.ndarray,
             'transmat': np.array(transmat),
             'means': np.array(means),
             'covars': np.array(covars),
-            'startprob': np.array(startprob)
+            'startprob': np.array(startprob),
         }
         return (frame, params)
 
@@ -152,8 +154,9 @@ def baselines(next_day_ret: pd.Series) -> dict[str, pd.DataFrame]:
     exposure = pd.Series(1.0, index=next_day_ret.index)
     strat_ret = exposure * next_day_ret
     equity = (1 + strat_ret).cumprod()
-    out['buy_and_hold'] = pd.DataFrame({'exposure': exposure, 'strat_ret': strat_ret,
-                                        'equity': equity})
+    out['buy_and_hold'] = pd.DataFrame(
+        {'exposure': exposure, 'strat_ret': strat_ret, 'equity': equity}
+    )
 
     exposure = pd.Series(0.6, index=next_day_ret.index)
     strat_ret = exposure * next_day_ret
@@ -168,8 +171,9 @@ def baselines(next_day_ret: pd.Series) -> dict[str, pd.DataFrame]:
     exposure = (target_vol / trailing_vol).clip(upper=1.5)
     strat_ret = exposure * next_day_ret
     equity = (1 + strat_ret).cumprod()
-    out['vol_target'] = pd.DataFrame({'exposure': exposure, 'strat_ret': strat_ret,
-                                      'equity': equity})
+    out['vol_target'] = pd.DataFrame(
+        {'exposure': exposure, 'strat_ret': strat_ret, 'equity': equity}
+    )
     return out
 
 
@@ -194,7 +198,7 @@ def metrics(strat_ret: pd.Series, exposure: pd.Series) -> dict:
     downside_dev = np.sqrt((strat_ret.clip(upper=0) ** 2).mean()) * np.sqrt(days)
     sortino = ann_mean / downside_dev
 
-    running_max = equity.cummax().clip(lower=1.0)                # 1.0 is the starting peak
+    running_max = equity.cummax().clip(lower=1.0)  # 1.0 is the starting peak
     drawdown = equity / running_max - 1
     max_dd = drawdown.min()
     underwater = drawdown < 0
@@ -204,10 +208,14 @@ def metrics(strat_ret: pd.Series, exposure: pd.Series) -> dict:
     annual_turnover = exposure.diff().abs().mean() * days
 
     return {
-    "ann_return": ann_return, "ann_vol": ann_vol, "sharpe": sharpe,
-    "sortino": sortino, "max_dd": max_dd, "dd_duration": dd_duration,
-    "annual_turnover": annual_turnover,
-}
+        'ann_return': ann_return,
+        'ann_vol': ann_vol,
+        'sharpe': sharpe,
+        'sortino': sortino,
+        'max_dd': max_dd,
+        'dd_duration': dd_duration,
+        'annual_turnover': annual_turnover,
+    }
 
 
 def leakage_check(states: pd.Series, next_day_ret: pd.Series, exposure_map: dict) -> None:
@@ -224,8 +232,10 @@ def leakage_check(states: pd.Series, next_day_ret: pd.Series, exposure_map: dict
     cheat = overlay(cheat_states, next_day_ret, exposure_map)
     cheat_metrics = metrics(cheat['strat_ret'], cheat['exposure'])
 
-    print(f"honest Sharpe {honest_metrics['sharpe']:.3f} | "
-          f"shifted Sharpe {cheat_metrics['sharpe']:.3f}")
+    print(
+        f'honest Sharpe {honest_metrics["sharpe"]:.3f} | '
+        f'shifted Sharpe {cheat_metrics["sharpe"]:.3f}'
+    )
     if cheat_metrics['sharpe'] <= honest_metrics['sharpe']:
         print('Warning: Potential look-ahead detected')
     else:
@@ -246,12 +256,13 @@ def restrict(frame: pd.DataFrame, index: pd.Index) -> pd.DataFrame:
 def apply_costs(strat_ret: pd.Series, exposure: pd.Series, cost_bps: float) -> pd.Series:
     """Strategy returns net of a proportional cost of cost_bps per unit of exposure traded."""
     traded = exposure.diff().abs()
-    traded.iloc[0] = abs(exposure.iloc[0])                       # first day: pay to enter from 0
+    traded.iloc[0] = abs(exposure.iloc[0])  # first day: pay to enter from 0
     return strat_ret - traded * cost_bps / 10_000
 
 
-def sweep_exposure_maps(states: pd.Series, next_day_ret: pd.Series,
-                        maps: dict[str, dict], cost_bps: float = 5.0) -> pd.DataFrame:
+def sweep_exposure_maps(
+    states: pd.Series, next_day_ret: pd.Series, maps: dict[str, dict], cost_bps: float = 5.0
+) -> pd.DataFrame:
     """
     One row per exposure map, gross metrics plus Sharpe / return net of cost_bps.
     States are passed in so the walk-forward HMM is never refit per map.
@@ -261,9 +272,17 @@ def sweep_exposure_maps(states: pd.Series, next_day_ret: pd.Series,
         res = overlay(states, next_day_ret, exposure_map)
         gross = metrics(res['strat_ret'], res['exposure'])
         net = metrics(apply_costs(res['strat_ret'], res['exposure'], cost_bps), res['exposure'])
-        rows.append({'map': name, 'ann_return': gross['ann_return'], 'sharpe': gross['sharpe'],
-                     'max_dd': gross['max_dd'], 'annual_turnover': gross['annual_turnover'],
-                     'net_ann_return': net['ann_return'], 'net_sharpe': net['sharpe']})
+        rows.append(
+            {
+                'map': name,
+                'ann_return': gross['ann_return'],
+                'sharpe': gross['sharpe'],
+                'max_dd': gross['max_dd'],
+                'annual_turnover': gross['annual_turnover'],
+                'net_ann_return': net['ann_return'],
+                'net_sharpe': net['sharpe'],
+            }
+        )
     return pd.DataFrame(rows).set_index('map')
 
 

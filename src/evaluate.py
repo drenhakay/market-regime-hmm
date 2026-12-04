@@ -1,17 +1,20 @@
 from __future__ import annotations
 
-import pandas as pd
 import numpy as np
+import pandas as pd
 import statsmodels.api as sm
-
-from sklearn.linear_model import LogisticRegression, LinearRegression
+from sklearn.linear_model import LinearRegression, LogisticRegression
 
 from src.backtest import days_per_year
-from src.data import ewma_var
 
 
-def forward_labels(close: pd.Series, h: int = 5, target_rate: float = 0.1,
-                   kind: str = 'rel', year: int | None = None) -> tuple[pd.Series, float]:
+def forward_labels(
+    close: pd.Series,
+    h: int = 5,
+    target_rate: float = 0.1,
+    kind: str = 'rel',
+    year: int | None = None,
+) -> tuple[pd.Series, float]:
     """
     Volatile-week labels from closes alone: True if the next h days' realised variance is in the
     top target_rate of days, False otherwise. Also returns the cutoff.
@@ -24,7 +27,7 @@ def forward_labels(close: pd.Series, h: int = 5, target_rate: float = 0.1,
     if year is None:
         year = days_per_year(close.index)
     r = np.log(close).diff()
-    var = (r ** 2).rolling(h).sum()
+    var = (r**2).rolling(h).sum()
     fwd = var.shift(-h)
     q = 1 - target_rate
 
@@ -45,8 +48,14 @@ def forward_labels(close: pd.Series, h: int = 5, target_rate: float = 0.1,
     return label, target
 
 
-def walk_forward_logit(x: pd.DataFrame, label: pd.Series, h: int = 5, step: int = 21,
-                       min_pos: int = 20, year: int | None = None) -> pd.Series:
+def walk_forward_logit(
+    x: pd.DataFrame,
+    label: pd.Series,
+    h: int = 5,
+    step: int = 21,
+    min_pos: int = 20,
+    year: int | None = None,
+) -> pd.Series:
     """
     Walk-forward logistic calibration of raw scores, refits every step rows and predicts the next.
 
@@ -56,7 +65,7 @@ def walk_forward_logit(x: pd.DataFrame, label: pd.Series, h: int = 5, step: int 
     warmup = year if year is not None else days_per_year(label.index)
     df = pd.concat([x, label.rename('label')], join='inner', axis=1).dropna()
     start = label.index.get_loc(df.index[0])
-    expected = label.index[start:start + len(df)]
+    expected = label.index[start : start + len(df)]
     assert df.index.equals(expected), 'gap in rows after dropna, the h-row cut would shift'
 
     assert np.isfinite(df.to_numpy(dtype=float)).all(), 'non-finite value in inputs'
@@ -64,10 +73,10 @@ def walk_forward_logit(x: pd.DataFrame, label: pd.Series, h: int = 5, step: int 
     probs = []
 
     for T in range((warmup + h), len(df), step):
-        train = df.iloc[:T - h]
+        train = df.iloc[: T - h]
         if train['label'].sum() < min_pos:
             continue
-        test = df.iloc[T:T + step]
+        test = df.iloc[T : T + step]
         if x.shape[1] == 0:
             probs.append(pd.Series(train['label'].mean(), index=test.index))
             continue
@@ -88,7 +97,7 @@ def har_forecast(close: pd.Series, h: int = 5, step: int = 21, min_train: int = 
     Forecasts are floored at 1e-12 so their logs stay finite.
     """
     r = np.log(close).diff()
-    r2_d = r ** 2
+    r2_d = r**2
     r2_w = r2_d.rolling(5).mean()
     r2_mon = r2_d.rolling(22).mean()
     target = r2_d.rolling(h).sum().shift(-h)
@@ -99,8 +108,8 @@ def har_forecast(close: pd.Series, h: int = 5, step: int = 21, min_train: int = 
     fcsts = []
 
     for T in range(min_train + h, len(df), step):
-        train = df.iloc[:T - h]
-        test = df.iloc[T:T + step]
+        train = df.iloc[: T - h]
+        test = df.iloc[T : T + step]
         model = LinearRegression()
         model.fit(train[features], train['target'])
         p = pd.Series(model.predict(test[features]), index=test.index)
@@ -113,22 +122,34 @@ def brier_skill(p: pd.Series, p_ref: pd.Series, label: pd.Series) -> float:
     """
     Brier skill of p over p_ref, above 0 means p beats the reference.
     """
-    df = pd.concat([p, p_ref, label], join='inner', axis=1,
-                   keys=['p', 'p_ref', 'y']).dropna().astype(float)
+    df = (
+        pd.concat([p, p_ref, label], join='inner', axis=1, keys=['p', 'p_ref', 'y'])
+        .dropna()
+        .astype(float)
+    )
     m_brier = ((df['p'] - df['y']) ** 2).mean()
     ref_brier = ((df['p_ref'] - df['y']) ** 2).mean()
     return 1 - (m_brier / ref_brier)
 
 
-def bootstrap_skill(p: pd.Series, p_ref: pd.Series, label: pd.Series, block: int = 63,
-                    n_boot: int = 2000, seed: int = 0) -> tuple[float, float]:
+def bootstrap_skill(
+    p: pd.Series,
+    p_ref: pd.Series,
+    label: pd.Series,
+    block: int = 63,
+    n_boot: int = 2000,
+    seed: int = 0,
+) -> tuple[float, float]:
     """
     90% stationary block bootstrap interval for the Brier skill of p over p_ref. Blocks
     of consecutive days with geometric lengths averaging block keep volatility clusters
     and overlapping labels together; both forecasters are scored on the same resample.
     """
-    df = pd.concat([p, p_ref, label], join='inner', axis=1,
-                   keys=['p', 'p_ref', 'y']).dropna().astype(float)
+    df = (
+        pd.concat([p, p_ref, label], join='inner', axis=1, keys=['p', 'p_ref', 'y'])
+        .dropna()
+        .astype(float)
+    )
     e = ((df['p'] - df['y']) ** 2).to_numpy()
     e_ref = ((df['p_ref'] - df['y']) ** 2).to_numpy()
     rng = np.random.default_rng(seed)
@@ -160,7 +181,7 @@ def qlike(f: pd.Series, close: pd.Series) -> pd.Series:
     Lower is better.
     """
     r = np.log(close).diff()
-    r2 = (r ** 2).shift(-1)
+    r2 = (r**2).shift(-1)
     loss = (np.log(f) + r2 / f).replace([np.inf, -np.inf], np.nan).dropna()
     return loss
 
@@ -204,6 +225,7 @@ def range_scores(alert: pd.Series, label: pd.Series) -> tuple[float, float]:
         w = np.arange(e - s, 0, -1)
         recall.append(0.5 * a[s:e].any() + 0.5 * (w * a[s:e]).sum() / w.sum())
     precision = [y[s:e].mean() for s, e in runs(a)]
-    return (float(np.mean(recall)) if recall else np.nan,
-            float(np.mean(precision)) if precision else np.nan)
-
+    return (
+        float(np.mean(recall)) if recall else np.nan,
+        float(np.mean(precision)) if precision else np.nan,
+    )

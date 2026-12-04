@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import pandas as pd
 import numpy as np
+import pandas as pd
 from sklearn.isotonic import IsotonicRegression
 
 from src.data import build_features
@@ -13,14 +13,19 @@ def spells(flags: pd.Series) -> pd.DataFrame:
     """
     run_id = (flags != flags.shift()).cumsum()
     frame = pd.DataFrame({'states': flags, 'date': flags.index})
-    runs = frame.groupby(run_id).agg(states=('states', 'first'), start=('date', 'min'),
-                                     end=('date', 'max'), length=('date', 'size'))
+    runs = frame.groupby(run_id).agg(
+        states=('states', 'first'),
+        start=('date', 'min'),
+        end=('date', 'max'),
+        length=('date', 'size'),
+    )
     spell = runs[runs['states']].drop(columns='states').reset_index(drop=True)
     return spell
 
 
-def vol_episodes(prices: pd.DataFrame, q: float = 0.9, window: int = 11, min_len: int = 10,
-                 pad: int = 5) -> pd.Series:
+def vol_episodes(
+    prices: pd.DataFrame, q: float = 0.9, window: int = 11, min_len: int = 10, pad: int = 5
+) -> pd.Series:
     """
     Crisis benchmark from prices alone, using a hybrid of smoothed and daily Parkinson vol:
     True on days in a high-vol episode, False otherwise.
@@ -52,9 +57,11 @@ def vol_episodes(prices: pd.DataFrame, q: float = 0.9, window: int = 11, min_len
     for start, end in episodes:
         episode_states.loc[start:end] = True
     calm = spells(~episode_states)
-    gaps = calm[(calm['length'] <= pad)
-                & (calm['start'] != episode_states.index[0])
-                & (calm['end'] != episode_states.index[-1])]
+    gaps = calm[
+        (calm['length'] <= pad)
+        & (calm['start'] != episode_states.index[0])
+        & (calm['end'] != episode_states.index[-1])
+    ]
     for g in gaps.itertuples():
         episode_states.loc[g.start : g.end] = True
     return episode_states
@@ -77,10 +84,12 @@ def entry_exit_lags(alerts: pd.Series, bench: pd.Series) -> pd.DataFrame:
         if not overlap.empty:
             first = overlap.iloc[0]
             last = overlap.iloc[-1]
-            first_eps = episodes[(episodes['start'] <= first['end'])
-                                 & (episodes['end'] >= first['start'])]
-            last_eps = episodes[(episodes['start'] <= last['end'])
-                                & (episodes['end'] >= last['start'])]
+            first_eps = episodes[
+                (episodes['start'] <= first['end']) & (episodes['end'] >= first['start'])
+            ]
+            last_eps = episodes[
+                (episodes['start'] <= last['end']) & (episodes['end'] >= last['start'])
+            ]
             detected = overlap['start'].iloc[0]
             model_exit = overlap['end'].iloc[-1]
             start_pos = alerts.index.get_loc(ep.start)
@@ -98,15 +107,24 @@ def entry_exit_lags(alerts: pd.Series, bench: pd.Series) -> pd.DataFrame:
             exit_lag = np.nan
             missed = True
             shared = False
-        values = {'start': ep.start, 'end': ep.end, 'length': ep.length, 'detected': detected,
-                  'entry_lag': entry_lag, 'model_exit': model_exit, 'exit_lag': exit_lag,
-                  'missed': missed, 'shared': shared}
+        values = {
+            'start': ep.start,
+            'end': ep.end,
+            'length': ep.length,
+            'detected': detected,
+            'entry_lag': entry_lag,
+            'model_exit': model_exit,
+            'exit_lag': exit_lag,
+            'missed': missed,
+            'shared': shared,
+        }
         rows.append(values)
     return pd.DataFrame(rows)
 
 
-def false_alarms(alerts: pd.Series, bench: pd.Series, warn: int = 10,
-                 flip_len: int = 5) -> pd.DataFrame:
+def false_alarms(
+    alerts: pd.Series, bench: pd.Series, warn: int = 10, flip_len: int = 5
+) -> pd.DataFrame:
     """
     One row per walk-forward crisis spell, classed as exactly one of: overlaps (touches a
     benchmark episode), early_warning (touches none but ends 1 to warn trading days before one
@@ -127,14 +145,22 @@ def false_alarms(alerts: pd.Series, bench: pd.Series, warn: int = 10,
         early_warning = not overlaps and ((gap >= 1) & (gap <= warn)).any()
         false_alarm = not overlaps and not early_warning
         flip = sp.length <= flip_len
-        values = {'start': sp.start, 'end': sp.end, 'length': sp.length, 'overlaps': overlaps,
-                  'early_warning': early_warning, 'false_alarm': false_alarm, 'flip': flip}
+        values = {
+            'start': sp.start,
+            'end': sp.end,
+            'length': sp.length,
+            'overlaps': overlaps,
+            'early_warning': early_warning,
+            'false_alarm': false_alarm,
+            'flip': flip,
+        }
         rows.append(values)
     return pd.DataFrame(rows)
 
 
-def fall_recovery(alerts: pd.Series, p_crisis: pd.Series, bench: pd.Series,
-                  close: pd.Series) -> pd.DataFrame:
+def fall_recovery(
+    alerts: pd.Series, p_crisis: pd.Series, bench: pd.Series, close: pd.Series
+) -> pd.DataFrame:
     """
     One row per benchmark episode in the walk-forward period, split at its lowest close: the
     fall runs from the start to the trough (trough included), the recovery from the next day to
@@ -158,10 +184,17 @@ def fall_recovery(alerts: pd.Series, p_crisis: pd.Series, bench: pd.Series,
         recov_crisis = recov_rows['alert'].mean()
         fall_p = fall_rows['p_crisis'].mean()
         recov_p = recov_rows['p_crisis'].mean()
-        temp_dict = {'start': ep.start, 'trough': min_close_idx, 'end': ep.end,
-                     'fall_length': fall_len, 'recov_length': recov_len,
-                     'fall_crisis_share': fall_crisis, 'recov_crisis_share': recov_crisis,
-                     'fall_p': fall_p, 'recov_p': recov_p}
+        temp_dict = {
+            'start': ep.start,
+            'trough': min_close_idx,
+            'end': ep.end,
+            'fall_length': fall_len,
+            'recov_length': recov_len,
+            'fall_crisis_share': fall_crisis,
+            'recov_crisis_share': recov_crisis,
+            'fall_p': fall_p,
+            'recov_p': recov_p,
+        }
         rows.append(temp_dict)
     return pd.DataFrame(rows)
 
@@ -186,25 +219,30 @@ def alert_summary(alerts: pd.Series, bench: pd.Series) -> pd.Series:
     fa = false_alarms(alerts, bench)
     # medians skip missed episodes (NaN lags); shared episodes reuse one model spell
     unshared = lags[~lags['shared']]
-    return pd.Series({
-        'episodes': len(lags),
-        'missed': int(lags['missed'].sum()),
-        'median entry lag': lags['entry_lag'].median(),
-        'median entry lag (not shared)': unshared['entry_lag'].median(),
-        'median exit lag': lags['exit_lag'].median(),
-        'median exit lag (not shared)': unshared['exit_lag'].median(),
-        'model crisis spells': len(fa),
-        'real calls': int(fa['overlaps'].sum()),
-        'early warnings': int(fa['early_warning'].sum()),
-        'false alarms': int(fa['false_alarm'].sum()),
-        'flips': int(fa['flip'].sum()),
-        'false-alarm share of crisis days': round(fa.loc[fa['false_alarm'], 'length'].sum()
-                                                  / fa['length'].sum(), 3),
-    }, dtype=object)
+    return pd.Series(
+        {
+            'episodes': len(lags),
+            'missed': int(lags['missed'].sum()),
+            'median entry lag': lags['entry_lag'].median(),
+            'median entry lag (not shared)': unshared['entry_lag'].median(),
+            'median exit lag': lags['exit_lag'].median(),
+            'median exit lag (not shared)': unshared['exit_lag'].median(),
+            'model crisis spells': len(fa),
+            'real calls': int(fa['overlaps'].sum()),
+            'early warnings': int(fa['early_warning'].sum()),
+            'false alarms': int(fa['false_alarm'].sum()),
+            'flips': int(fa['flip'].sum()),
+            'false-alarm share of crisis days': round(
+                fa.loc[fa['false_alarm'], 'length'].sum() / fa['length'].sum(), 3
+            ),
+        },
+        dtype=object,
+    )
 
 
-def seed_scorecard(runs: dict[int, pd.Series], bench: pd.Series, start=None,
-                   end=None) -> tuple[pd.DataFrame, pd.DataFrame, float]:
+def seed_scorecard(
+    runs: dict[int, pd.Series], bench: pd.Series, start=None, end=None
+) -> tuple[pd.DataFrame, pd.DataFrame, float]:
     """
     Scorecard for a model refit with several restart seed sets. Used to score new features and
     changes.
@@ -230,7 +268,7 @@ def seed_scorecard(runs: dict[int, pd.Series], bench: pd.Series, start=None,
             'false alarms per year': summary['false alarms'] / years,
             'false-alarm days per year': fa.loc[fa['false_alarm'], 'length'].sum() / years,
             'flips per year': summary['flips'] / years,
-            'crisis %': states.mean() * 100
+            'crisis %': states.mean() * 100,
         }
         seeds[seed] = seed_dict
 
@@ -245,8 +283,9 @@ def seed_scorecard(runs: dict[int, pd.Series], bench: pd.Series, start=None,
     return df, lag_p_ep, disagreement
 
 
-def spell_starts(alerts: pd.Series, bench: pd.Series, prices: pd.DataFrame,
-                 min_periods: int = 1000) -> pd.DataFrame:
+def spell_starts(
+    alerts: pd.Series, bench: pd.Series, prices: pd.DataFrame, min_periods: int = 1000
+) -> pd.DataFrame:
     """
     One row per crisis spell, indexed by start date. The type of spell, real, flip or
     long_false, is under group. Spike and shock compare the first day's range and absolute
@@ -261,14 +300,16 @@ def spell_starts(alerts: pd.Series, bench: pd.Series, prices: pd.DataFrame,
     real = false_a['overlaps']
     flip = false_a['false_alarm'] & false_a['flip']
     long_false = false_a['false_alarm'] & ~false_a['flip']
-    false_a['group'] = np.select([real, flip, long_false], ['real', 'flip', 'long_false'],
-                                 default='other')
+    false_a['group'] = np.select(
+        [real, flip, long_false], ['real', 'flip', 'long_false'], default='other'
+    )
 
     dailies = build_features(prices)
     dailies['usual_range'] = dailies['Range'].rolling(60).median().shift(1)
     dailies['usual_return'] = dailies['Return'].rolling(60).std().shift(1)
-    dailies['vol20_threshold'] = (dailies['Vol20'].expanding(min_periods=min_periods)
-                                  .quantile(0.75).shift(1))
+    dailies['vol20_threshold'] = (
+        dailies['Vol20'].expanding(min_periods=min_periods).quantile(0.75).shift(1)
+    )
     dailies['spike'] = dailies['Range'] / dailies['usual_range']
     dailies['shock'] = dailies['Return'].abs() / dailies['usual_return']
     dailies['calm_before'] = dailies['Vol20'].shift(1) < dailies['vol20_threshold']
@@ -281,8 +322,9 @@ def spell_starts(alerts: pd.Series, bench: pd.Series, prices: pd.DataFrame,
     return false_a
 
 
-def reliability(probs: pd.Series, outcome: pd.Series,
-                bins: tuple = (0, 0.01, 0.1, 0.5, 0.9, 0.99, 1)) -> pd.DataFrame:
+def reliability(
+    probs: pd.Series, outcome: pd.Series, bins: tuple = (0, 0.01, 0.1, 0.5, 0.9, 0.99, 1)
+) -> pd.DataFrame:
     """
     Reliability table for probabilities against what happened. One row per bin of probs.
     Number of days, mean probability and observed share are columns. Gap is observed minus mean_p,
@@ -290,9 +332,9 @@ def reliability(probs: pd.Series, outcome: pd.Series,
     """
     intervals = pd.cut(probs, bins=bins, include_lowest=True)
     day_data = pd.DataFrame({'probs': probs, 'outcome': outcome})
-    table = day_data.groupby(intervals, observed=False).agg(days=('probs', 'size'),
-                                                            mean_p=('probs', 'mean'),
-                                                            observed=('outcome', 'mean'))
+    table = day_data.groupby(intervals, observed=False).agg(
+        days=('probs', 'size'), mean_p=('probs', 'mean'), observed=('outcome', 'mean')
+    )
     table['gap'] = table['observed'] - table['mean_p']
     return table
 

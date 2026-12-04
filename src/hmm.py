@@ -1,12 +1,16 @@
 from __future__ import annotations
 
-import numpy as np
-from hmmlearn.hmm import GaussianHMM
-from src.data import FEATURE_COLS
 from itertools import groupby
 
-def fit_hmm(X: np.ndarray, n_states: int = 3, seed: int = 0, n_restarts: int = 8,
-            stickiness: float = 0.0) -> GaussianHMM:
+import numpy as np
+from hmmlearn.hmm import GaussianHMM
+
+from src.data import FEATURE_COLS
+
+
+def fit_hmm(
+    X: np.ndarray, n_states: int = 3, seed: int = 0, n_restarts: int = 8, stickiness: float = 0.0
+) -> GaussianHMM:
     """
     Full-covariance GaussianHMM, best of n_restarts seeds.
     Prior matrix to add stickiness to model, aimed to reduce flipping.
@@ -19,8 +23,13 @@ def fit_hmm(X: np.ndarray, n_states: int = 3, seed: int = 0, n_restarts: int = 8
     for i in range(n_restarts):
         random_state = seed + i
         try:
-            model = GaussianHMM(n_components=n_states, covariance_type="full", n_iter=200,
-                                random_state=random_state, transmat_prior=prior)
+            model = GaussianHMM(
+                n_components=n_states,
+                covariance_type='full',
+                n_iter=200,
+                random_state=random_state,
+                transmat_prior=prior,
+            )
             model.fit(X)
             fits.append((model.score(X), model))
         except (ValueError, np.linalg.LinAlgError):
@@ -30,8 +39,7 @@ def fit_hmm(X: np.ndarray, n_states: int = 3, seed: int = 0, n_restarts: int = 8
     return max(fits, key=lambda x: x[0])[1]
 
 
-def label_states(model: GaussianHMM,
-                 rank_col: int = FEATURE_COLS.index('Vol20')) -> dict[int, int]:
+def label_states(model: GaussianHMM, rank_col: int = FEATURE_COLS.index('Vol20')) -> dict[int, int]:
     """
     Mapping {raw_state: ranked_state}, with states ordered by mean of rank_col (0 = calmest,
     n-1 = most volatile). Raw state ids are arbitrary and can permute between fits.
@@ -61,7 +69,7 @@ def transition_report(model: GaussianHMM, viterbi_path: np.ndarray) -> dict:
     to sum to 1), implied_dwell is 1 / (1 - P_ii) per state and realised_dwell the mean run
     length of each state in viterbi_path.
     """
-    order = np.argsort(model.means_[:, FEATURE_COLS.index("Vol20")])
+    order = np.argsort(model.means_[:, FEATURE_COLS.index('Vol20')])
     p = model.transmat_[np.ix_(order, order)]
 
     vals, vecs = np.linalg.eig(p.T)
@@ -69,19 +77,22 @@ def transition_report(model: GaussianHMM, viterbi_path: np.ndarray) -> dict:
     stationary = np.real(vecs[:, k])
     stationary = stationary / stationary.sum()
 
-    implied_dwell = 1 / (1- np.diag(p))
+    implied_dwell = 1 / (1 - np.diag(p))
 
     # inverse permutation: raw state -> vol rank
     ranked_path = np.argsort(order)[viterbi_path]
 
     runs = [(state, len(list(grp))) for state, grp in groupby(ranked_path)]
 
-    realised_dwell = np.array([
-        np.mean([length for st, length in runs if st == k])
-        for k in range(model.n_components)
-        ])
-    return {"P": p, "stationary": stationary,
-        "implied_dwell": implied_dwell, "realised_dwell": realised_dwell}
+    realised_dwell = np.array(
+        [np.mean([length for st, length in runs if st == k]) for k in range(model.n_components)]
+    )
+    return {
+        'P': p,
+        'stationary': stationary,
+        'implied_dwell': implied_dwell,
+        'realised_dwell': realised_dwell,
+    }
 
 
 def _n_params(K: int, d: int) -> int:
@@ -95,8 +106,9 @@ def _n_params(K: int, d: int) -> int:
     return trans + start + means + covs
 
 
-def select_n_states(X: np.ndarray, train_end: int,
-                    candidates: tuple[int, ...] = (2, 3, 4, 5)) -> list[dict]:
+def select_n_states(
+    X: np.ndarray, train_end: int, candidates: tuple[int, ...] = (2, 3, 4, 5)
+) -> list[dict]:
     """
     State-count comparison: one row per candidate n, fit on X[:train_end], with the BIC and
     the out-of-sample log-likelihood on X[train_end:].
@@ -110,6 +122,14 @@ def select_n_states(X: np.ndarray, train_end: int,
 
         k = _n_params(n, d)
         bic = k * np.log(train_end) - 2 * ll_train
-        rows.append({"n": n, "ll_train": ll_train, "ll_test": ll_test,
-                     "bic": bic, "n_params": k, "converged": model.monitor_.converged})
+        rows.append(
+            {
+                'n': n,
+                'll_train': ll_train,
+                'll_test': ll_test,
+                'bic': bic,
+                'n_params': k,
+                'converged': model.monitor_.converged,
+            }
+        )
     return rows
