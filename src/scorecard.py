@@ -55,3 +55,28 @@ def market_inputs(ticker: str, end: str | None = None, min_train: int = 1000) ->
         "base": base,
         "labels": labels,
     }
+
+
+def forecasts(frame: pd.DataFrame, params: dict, ewma: pd.Series, ret_col: int,
+              h: int = 5) -> pd.DataFrame:
+    """
+    Variance forecasts at each close: v1 for next day, v{h} for the next h days.
+
+    Only valid for feature sets whose ret_col is a return over the previous day's EWMA volatility
+    """
+    block = params['refit_date'].searchsorted(frame.index, side='right') - 1
+    transition_matrix = params['transmat'][block]
+    second_moment = (params['covars'][block][:, :, ret_col, ret_col]
+                     + params['means'][block][:, :, ret_col] ** 2)
+    K = params['transmat'].shape[1]
+    q = frame[[f'p{k}' for k in range(K)]].to_numpy()
+
+    multipliers = []
+    for _ in range(h):
+        q = np.einsum('nk,nkl->nl', q, transition_matrix)
+        multipliers.append((q * second_moment).sum(axis=1))
+
+    ewma_now = ewma.reindex(frame.index).to_numpy()
+
+    return pd.DataFrame({'v1': ewma_now * multipliers[0],
+                        f'v{h}': ewma_now * np.sum(multipliers, axis=0)}, index=frame.index)
