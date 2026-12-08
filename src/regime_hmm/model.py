@@ -1,13 +1,29 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 import pandas as pd
-from sklearn.base import BaseEstimator
+from sklearn.base import BaseEstimator, clone
 from sklearn.utils.validation import check_is_fitted
 
 from regime_hmm.backtest import _filtered_probs
 from regime_hmm.data import FEATURE_SETS, FeatureSet, ewma_var
 from regime_hmm.hmm import fit_hmm
+
+
+@dataclass(frozen=True)
+class WalkForwardResult:
+    """
+    Output of walk_forward.
+    frame: the out-of-sample forecast with state probabilities and v{h}
+    models: fitted models of each refit
+    refit_dates: the first day each model forecasts
+    """
+
+    frame: pd.DataFrame
+    models: list[RegimeHMM]
+    refit_dates: pd.DatetimeIndex
 
 
 class RegimeHMM(BaseEstimator):
@@ -89,3 +105,50 @@ class RegimeHMM(BaseEstimator):
         total = np.cumsum(multipliers, axis=0)
         forecast = {f'v{h}': ewma_arr * total[h - 1] for h in horizons}
         return pd.DataFrame(forecast, index=probs.index)
+
+    def walk_forward(
+        self,
+        prices: pd.DataFrame,
+        min_train: int = 1000,
+        step: int = 21,
+        horizons: tuple[int, ...] = (1, 5, 21),
+    ) -> WalkForwardResult:
+        """
+        Shortcut for walk_forward(...). The model itself is used as a template and is not fitted.
+        """
+        return walk_forward(self, prices, min_train, step, horizons)
+
+
+def walk_forward(
+    model: RegimeHMM,
+    prices: pd.DataFrame,
+    min_train: int = 1000,
+    step: int = 21,
+    horizons: tuple[int, ...] = (1, 5, 21),
+) -> WalkForwardResult:
+    """
+    Replay the model through history. Refit all 'step' days on all earlier data and forecast the
+    next step days. Every forecast comes from a model that never saw that day.
+    """
+    dates = model.feature_set.builder(prices).index
+
+    frames = []
+    fits = []
+    refit_dates = []
+    n = len(dates)
+    t = min_train
+    while t < n:
+        end = min(t + step, n)
+        fitted = clone(model).fit(prices.loc[: dates[t - 1]])
+        history = prices.loc[: dates[end - 1]]
+        probs = fitted.predict_proba(history)
+        forecast = fitted.predict(history, horizons)
+        df = pd.concat([probs, forecast], axis=1)
+        block = df.loc[dates[t] : dates[end - 1]]
+        frames.append(block)
+        fits.append(fitted)
+        refit_dates.append(dates[t])
+        t = end
+    return WalkForwardResult(
+        frame=pd.concat(frames), models=fits, refit_dates=pd.DatetimeIndex(refit_dates)
+    )
