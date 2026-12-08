@@ -51,9 +51,7 @@ class RegimeHMM(BaseEstimator):
         self.startprob_ = self.hmm_.startprob_[self.order_]
         return self
 
-    def predict_proba(
-        self, prices: pd.DataFrame, horizon: int = 0
-    ) -> pd.DataFrame:
+    def predict_proba(self, prices: pd.DataFrame, horizon: int = 0) -> pd.DataFrame:
         """
         Filtered state probabilities for every day, using data up to that day only p0 is calmest.
 
@@ -71,9 +69,7 @@ class RegimeHMM(BaseEstimator):
             columns=[f'p{i}' for i in range(self.n_states)],
         )
 
-    def predict(
-        self, prices: pd.DataFrame, horizons: tuple[int, ...] = (1, 5, 21)
-    ) -> pd.DataFrame:
+    def predict(self, prices: pd.DataFrame, horizons: tuple[int, ...] = (1, 5, 21)) -> pd.DataFrame:
         """
         Variance forecasts made at each close. v{h} is expected sum of squared log returns
         over the next h days, for each h in horizons. Computed as the EWMA variance times
