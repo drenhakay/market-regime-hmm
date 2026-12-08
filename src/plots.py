@@ -57,7 +57,10 @@ def _save(fig: Figure, name: str, ticker: str = '^GSPC') -> None:
 
 
 def plot_regime_price(
-    prices: pd.DataFrame, dates: pd.DatetimeIndex, ranked_states: np.ndarray, ticker: str = '^GSPC'
+    prices: pd.DataFrame,
+    dates: pd.DatetimeIndex,
+    ranked_states: np.ndarray,
+    ticker: str = '^GSPC',
 ) -> Figure:
     """
     Close price (log axis) with the background shaded by full-sample Viterbi regime.
@@ -169,7 +172,13 @@ def plot_drawdowns(results: dict[str, pd.DataFrame], ticker: str = '^GSPC') -> F
         # peak starts at 1.0, as in metrics()
         dd = eq / eq.cummax().clip(lower=1.0) - 1
         color = STRATEGY_COLORS.get(name, INK_2)
-        ax.plot(dd.index, dd.values * 100, lw=1.4, color=color, label=f'{name} ({dd.min():.1%})')
+        ax.plot(
+            dd.index,
+            dd.values * 100,
+            lw=1.4,
+            color=color,
+            label=f'{name} ({dd.min():.1%})',
+        )
         if i == 0:
             ax.fill_between(dd.index, dd.values * 100, 0, color=color, alpha=0.2, lw=0)
     ax.legend(

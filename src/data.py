@@ -1,10 +1,48 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import yfinance as yf
+
+
+@dataclass(frozen=True)
+class FeatureSet:
+    """
+    Everything needed to build, fit and read one feature set.
+    Builder: Makes the features from data
+    Columns: List of feature columns
+    Rank_col: column that ranks the states
+    Ret_col: column that holds the return
+    """
+    name: str
+    builder: Callable[[pd.DataFrame], pd.DataFrame]
+    columns: tuple[str, ...]
+    rank_col: str
+    ret_col: str
+
+    def __post_init__(self) -> None:
+        if self.rank_col not in self.columns:
+            raise ValueError(
+                f'feature set {self.name!r}: rank_col {self.rank_col!r} '
+                f'is not one of {self.columns}'
+            )
+        if self.ret_col not in self.columns:
+            raise ValueError(
+                f'feature set {self.name!r}: ret_col {self.ret_col!r} is not one of {self.columns}'
+            )
+
+    @property
+    def rank_idx(self) -> int:
+        return self.columns.index(self.rank_col)
+
+    @property
+    def ret_idx(self) -> int:
+        return self.columns.index(self.ret_col)
+
 
 DATA_DIR = Path(__file__).resolve().parent.parent / 'data'
 DATA_DIR.mkdir(exist_ok=True)
@@ -71,27 +109,45 @@ def std_features(prices: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-FEATURE_SETS = {'current': build_features, 'std': std_features}
+FEATURE_SETS = {
+    'current': FeatureSet(
+        name='current',
+        builder=build_features,
+        columns=('Return', 'Vol20', 'Range'),
+        rank_col='Vol20',
+        ret_col='Return',
+    ),
+    'std': FeatureSet(
+        name='std',
+        builder=std_features,
+        columns=('ZRet', 'ZRange'),
+        rank_col='ZRange',
+        ret_col='ZRet',
+    ),
+}
 
 
 def emissions(
-    prices: pd.DataFrame, feature_set: str = 'current'
+    prices: pd.DataFrame, feature_set: FeatureSet = FEATURE_SETS['current']
 ) -> tuple[np.ndarray, pd.DatetimeIndex, pd.Series]:
     """
     Feature matrix X, its dates and next_day_ret, aligned so row i is known at the close of
     dates[i] and next_day_ret[i] is the simple return from close[i] to close[i+1].
 
-    feature_set picks a key from FEATURE_SETS.
+    X's columns follow feature_set.columns in order; raises ValueError if the builder returns
+    different columns.
     """
-    if feature_set not in FEATURE_SETS:
-        raise ValueError(f'unknown feature_set {feature_set!r}, choose from {list(FEATURE_SETS)}')
-
     close = prices['Close']
-    df = FEATURE_SETS[feature_set](prices)
+    df = feature_set.builder(prices)
+    if tuple(df.columns) != feature_set.columns:
+        raise ValueError(
+            f'{feature_set.name} has columns: {feature_set.columns}\n'
+            f'But builder has columns: {tuple(df.columns)}'
+        )
     # simple return, since the backtest compounds with (1 + r).cumprod()
     nxt = close.pct_change().shift(-1)
     combined = df.join(nxt.rename('next_ret')).dropna()
-    X = combined[df.columns].to_numpy()
+    X = combined[list(feature_set.columns)].to_numpy()
     dates = combined.index
     next_day_ret = combined['next_ret']
     return (X, dates, next_day_ret)
