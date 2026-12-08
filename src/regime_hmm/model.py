@@ -1,0 +1,95 @@
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+from sklearn.base import BaseEstimator
+from sklearn.utils.validation import check_is_fitted
+
+from regime_hmm.backtest import _filtered_probs
+from regime_hmm.data import FEATURE_SETS, FeatureSet, ewma_var
+from regime_hmm.hmm import fit_hmm
+
+
+class RegimeHMM(BaseEstimator):
+    """
+    HMM volatility forecaster with scikit-learn style interface.
+
+    Predicts filtered state probabilities and variance forecasts for any history.
+    """
+
+    def __init__(
+        self,
+        feature_set: FeatureSet = FEATURE_SETS['std'],
+        n_states: int = 3,
+        seed: int = 0,
+        n_restarts: int = 8,
+        stickiness: float = 0.0,
+    ) -> None:
+        self.feature_set = feature_set
+        self.n_states = n_states
+        self.seed = seed
+        self.n_restarts = n_restarts
+        self.stickiness = stickiness
+
+    def fit(self, prices: pd.DataFrame) -> RegimeHMM:
+        """
+        Fit the HMM on the training prices and store its parameters with states ranked by the
+        feature set's rank column (0 = calmest)
+        """
+        arr = self.feature_set.builder(prices).to_numpy()
+        self.hmm_ = fit_hmm(
+            arr,
+            n_states=self.n_states,
+            seed=self.seed,
+            n_restarts=self.n_restarts,
+            stickiness=self.stickiness,
+        )
+        self.order_ = np.argsort(self.hmm_.means_[:, self.feature_set.rank_idx])
+        self.transmat_ = self.hmm_.transmat_[np.ix_(self.order_, self.order_)]
+        self.means_ = self.hmm_.means_[self.order_]
+        self.covars_ = self.hmm_.covars_[self.order_]
+        self.startprob_ = self.hmm_.startprob_[self.order_]
+        return self
+
+    def predict_proba(
+        self, prices: pd.DataFrame, horizon: int = 0
+    ) -> pd.DataFrame:
+        """
+        Filtered state probabilities for every day, using data up to that day only p0 is calmest.
+
+        Horizon pushes probabilities forward by that many days.
+        """
+        check_is_fitted(self)
+        features = self.feature_set.builder(prices)
+        raw = _filtered_probs(self.hmm_, X_seq=features.to_numpy(), n_past=0)
+        ranked = raw[:, self.order_]
+        for _ in range(horizon):
+            ranked = ranked @ self.transmat_
+        return pd.DataFrame(
+            ranked,
+            index=features.index,
+            columns=[f'p{i}' for i in range(self.n_states)],
+        )
+
+    def predict(
+        self, prices: pd.DataFrame, horizons: tuple[int, ...] = (1, 5, 21)
+    ) -> pd.DataFrame:
+        """
+        Variance forecasts made at each close. v{h} is expected sum of squared log returns
+        over the next h days, for each h in horizons. Computed as the EWMA variance times
+        the expected squared standardised return.
+        """
+        probs = self.predict_proba(prices)
+        q = probs.to_numpy()
+        r = self.feature_set.ret_idx
+        zret_sq = self.covars_[:, r, r] + (self.means_[:, r] ** 2)
+        multipliers = []
+        for _ in range(max(horizons)):
+            q = q @ self.transmat_
+            multipliers.append(q @ zret_sq)
+
+        ewma = ewma_var(prices['Close']).reindex(probs.index)
+        ewma_arr = ewma.to_numpy()
+        total = np.cumsum(multipliers, axis=0)
+        forecast = {f'v{h}': ewma_arr * total[h - 1] for h in horizons}
+        return pd.DataFrame(forecast, index=probs.index)
