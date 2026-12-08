@@ -5,11 +5,15 @@ from itertools import groupby
 import numpy as np
 from hmmlearn.hmm import GaussianHMM
 
-from src.data import FEATURE_COLS
+from regime_hmm.data import FEATURE_COLS
 
 
 def fit_hmm(
-    X: np.ndarray, n_states: int = 3, seed: int = 0, n_restarts: int = 8, stickiness: float = 0.0
+    X: np.ndarray,
+    n_states: int = 3,
+    seed: int = 0,
+    n_restarts: int = 8,
+    stickiness: float = 0.0,
 ) -> GaussianHMM:
     """
     Full-covariance GaussianHMM, best of n_restarts seeds.

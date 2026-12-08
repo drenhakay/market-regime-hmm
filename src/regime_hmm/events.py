@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from sklearn.isotonic import IsotonicRegression
 
-from src.data import build_features
+from regime_hmm.data import build_features
 
 
 def spells(flags: pd.Series) -> pd.DataFrame:
@@ -24,7 +24,11 @@ def spells(flags: pd.Series) -> pd.DataFrame:
 
 
 def vol_episodes(
-    prices: pd.DataFrame, q: float = 0.9, window: int = 11, min_len: int = 10, pad: int = 5
+    prices: pd.DataFrame,
+    q: float = 0.9,
+    window: int = 11,
+    min_len: int = 10,
+    pad: int = 5,
 ) -> pd.Series:
     """
     Crisis benchmark from prices alone, using a hybrid of smoothed and daily Parkinson vol:
@@ -323,7 +327,9 @@ def spell_starts(
 
 
 def reliability(
-    probs: pd.Series, outcome: pd.Series, bins: tuple = (0, 0.01, 0.1, 0.5, 0.9, 0.99, 1)
+    probs: pd.Series,
+    outcome: pd.Series,
+    bins: tuple = (0, 0.01, 0.1, 0.5, 0.9, 0.99, 1),
 ) -> pd.DataFrame:
     """
     Reliability table for probabilities against what happened. One row per bin of probs.

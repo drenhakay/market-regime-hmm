@@ -2,10 +2,22 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from src.backtest import baselines, leakage_check, metrics, overlay, restrict, walk_forward_states
-from src.data import DATA_DIR, FEATURE_COLS, clean_ticker, emissions, load_prices
-from src.hmm import decode, fit_hmm, label_states, transition_report
-from src.plots import plot_drawdowns, plot_equity_curves, plot_regime_price, plot_transition_heatmap
+from regime_hmm.backtest import (
+    baselines,
+    leakage_check,
+    metrics,
+    overlay,
+    restrict,
+    walk_forward_states,
+)
+from regime_hmm.data import DATA_DIR, FEATURE_COLS, clean_ticker, emissions, load_prices
+from regime_hmm.hmm import decode, fit_hmm, label_states, transition_report
+from regime_hmm.plots import (
+    plot_drawdowns,
+    plot_equity_curves,
+    plot_regime_price,
+    plot_transition_heatmap,
+)
 
 # exposure per vol-ranked state: calm 1.0, choppy 0.5, crisis 0.0
 HEADLINE_MAP = {0: 1.0, 1: 0.5, 2: 0.0}
@@ -40,7 +52,12 @@ def hmm_pipeline(
         frame = pd.read_parquet(cache)
     else:
         frame = walk_forward_states(
-            X, dates, min_train=min_train, step=step, n_states=n_states, stickiness=stickiness
+            X,
+            dates,
+            min_train=min_train,
+            step=step,
+            n_states=n_states,
+            stickiness=stickiness,
         )
         frame.to_parquet(cache)
     assert frame.index.equals(dates[min_train:]), 'stale cache: delete it and re-run'

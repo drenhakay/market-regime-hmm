@@ -3,7 +3,7 @@ from __future__ import annotations
 import matplotlib.pyplot as plt
 import numpy as np
 
-from src.data import FEATURE_COLS, build_features, load_prices
+from regime_hmm.data import FEATURE_COLS, build_features, load_prices
 
 
 def check_build_features() -> None:
@@ -39,7 +39,7 @@ def check_build_features() -> None:
 
 
 def check_emissions() -> None:
-    from src.data import emissions
+    from regime_hmm.data import emissions
 
     prices = load_prices()
     feats = build_features(prices)
@@ -57,8 +57,8 @@ def check_emissions() -> None:
 
 
 def check_buy_and_hold_matches_price() -> None:
-    from src.backtest import baselines
-    from src.data import emissions
+    from regime_hmm.backtest import baselines
+    from regime_hmm.data import emissions
 
     prices = load_prices()
     _, dates, nxt = emissions(prices)

@@ -3,9 +3,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from src.backtest import days_per_year
-from src.data import emissions, ewma_var, load_prices
-from src.evaluate import forward_labels, har_forecast
+from regime_hmm.backtest import days_per_year
+from regime_hmm.data import emissions, ewma_var, load_prices
+from regime_hmm.evaluate import forward_labels, har_forecast
 
 HORIZONS = (1, 5, 21)
 KINDS = ('rel', 'abs')
@@ -81,6 +81,9 @@ def forecasts(
     ewma_now = ewma.reindex(frame.index).to_numpy()
 
     return pd.DataFrame(
-        {'v1': ewma_now * multipliers[0], f'v{h}': ewma_now * np.sum(multipliers, axis=0)},
+        {
+            'v1': ewma_now * multipliers[0],
+            f'v{h}': ewma_now * np.sum(multipliers, axis=0),
+        },
         index=frame.index,
     )

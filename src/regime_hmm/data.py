@@ -18,6 +18,7 @@ class FeatureSet:
     Rank_col: column that ranks the states
     Ret_col: column that holds the return
     """
+
     name: str
     builder: Callable[[pd.DataFrame], pd.DataFrame]
     columns: tuple[str, ...]
@@ -44,7 +45,7 @@ class FeatureSet:
         return self.columns.index(self.ret_col)
 
 
-DATA_DIR = Path(__file__).resolve().parent.parent / 'data'
+DATA_DIR = Path(__file__).resolve().parents[2] / 'data'
 DATA_DIR.mkdir(exist_ok=True)
 
 # AbsReturn dropped: it is a function of Return, so the full covariance goes singular

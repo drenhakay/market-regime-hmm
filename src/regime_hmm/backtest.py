@@ -7,8 +7,8 @@ import pandas as pd
 from hmmlearn.hmm import GaussianHMM
 from scipy.special import logsumexp
 
-from src.data import FEATURE_COLS
-from src.hmm import fit_hmm, label_states
+from regime_hmm.data import FEATURE_COLS
+from regime_hmm.hmm import fit_hmm, label_states
 
 
 def _filtered_probs(model: GaussianHMM, X_seq: np.ndarray, n_past: int) -> np.ndarray:
@@ -261,7 +261,10 @@ def apply_costs(strat_ret: pd.Series, exposure: pd.Series, cost_bps: float) -> p
 
 
 def sweep_exposure_maps(
-    states: pd.Series, next_day_ret: pd.Series, maps: dict[str, dict], cost_bps: float = 5.0
+    states: pd.Series,
+    next_day_ret: pd.Series,
+    maps: dict[str, dict],
+    cost_bps: float = 5.0,
 ) -> pd.DataFrame:
     """
     One row per exposure map, gross metrics plus Sharpe / return net of cost_bps.

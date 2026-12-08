@@ -73,23 +73,23 @@ has no financing cost, cash earns nothing, and Sharpe uses no risk-free rate.
 ## Layout
 
 ```
-regime_hmm.ipynb        full pipeline for the ticker set in its settings cell
-results/                metrics and detection lags per ticker (written by the notebook)
-src/data.py             data download + causal features
-src/hmm.py              HMM fit, decode, Markov-chain analytics, state selection
-src/backtest.py         walk-forward probabilities and forecast, overlay, baselines, metrics
-src/ticker_pipeline.py  full pipeline for one ticker: states, backtest table, figures
-src/plots.py            figures (saved to figures/ as TICKER_name.png)
-src/events.py           price-only vol episodes, detection lag and false alarms
-src/crosscheck.py       Markov-switching regression cross-check
-src/testing.py          ad-hoc checks (run: python -m src.testing)
+regime_hmm.ipynb                   full pipeline for the ticker set in its settings cell
+results/                           metrics and detection lags per ticker (written by the notebook)
+src/regime_hmm/data.py             data download + causal features
+src/regime_hmm/hmm.py              HMM fit, decode, Markov-chain analytics, state selection
+src/regime_hmm/backtest.py         walk-forward probabilities and forecast, overlay, baselines, metrics
+src/regime_hmm/ticker_pipeline.py  full pipeline for one ticker: states, backtest table, figures
+src/regime_hmm/plots.py            figures (saved to figures/ as TICKER_name.png)
+src/regime_hmm/events.py           price-only vol episodes, detection lag and false alarms
+src/regime_hmm/crosscheck.py       Markov-switching regression cross-check
+src/regime_hmm/testing.py          ad-hoc checks (run: python -m regime_hmm.testing)
 ```
 
 ## Data
 
 Daily adjusted OHLC from Yahoo Finance (`yfinance`), cached to `data/` (not committed), up to
-2026-09-09 (end date set in `src/data.py`). `^GSPC` (S&P 500) and `^FTSE` (FTSE 100) start
-in 2000, `TLT` (iShares 20+ Year Treasury Bond ETF) 2002-07-30 and `BTC-USD` 2014-09-17.
+2026-09-09 (end date set in `src/regime_hmm/data.py`). `^GSPC` (S&P 500) and `^FTSE` (FTSE 100)
+start in 2000, `TLT` (iShares 20+ Year Treasury Bond ETF) 2002-07-30 and `BTC-USD` 2014-09-17.
 Index prices exclude dividends, while TLT's adjusted prices include its distributions, so
 compare returns within a market, not across them. Bitcoin trades every day, so metrics are
 annualised by the number of rows per year in each series (365 for Bitcoin, about 252 for the

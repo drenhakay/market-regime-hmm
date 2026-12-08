@@ -5,7 +5,7 @@ import pandas as pd
 import statsmodels.api as sm
 from sklearn.linear_model import LinearRegression, LogisticRegression
 
-from src.backtest import days_per_year
+from regime_hmm.backtest import days_per_year
 
 
 def forward_labels(

@@ -11,9 +11,9 @@ from matplotlib.figure import Figure
 from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 
-from src.data import clean_ticker
+from regime_hmm.data import clean_ticker
 
-FIG_DIR = Path(__file__).resolve().parent.parent / 'figures'
+FIG_DIR = Path(__file__).resolve().parents[2] / 'figures'
 FIG_DIR.mkdir(exist_ok=True)
 
 REGIME_LABELS = ['calm', 'choppy', 'crisis']

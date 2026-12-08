@@ -9,6 +9,9 @@ description = "Predict the volatility of tomorrow, next week and next month"
 requires-python = ">=3.10"
 dependencies = []
 
+[tool.setuptools.packages.find]
+where = ["src"]
+
 [tool.ruff]
 line-length = 100
 
