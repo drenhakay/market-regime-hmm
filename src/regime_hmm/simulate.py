@@ -38,7 +38,7 @@ def ohlc_from_variance(
 
     high = np.exp(log_open + paths.max(axis=1))
     low = np.exp(log_open + paths.min(axis=1))
-    close = np.exp(log_close)
+    close = np.exp(log_open + paths[:, -1])
     open_ = np.exp(log_open)
     return pd.DataFrame(
         {'Open': open_, 'High': high, 'Low': low, 'Close': close}, index=daily_var.index

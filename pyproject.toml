@@ -9,8 +9,15 @@ description = "Predict the volatility of tomorrow, next week and next month"
 requires-python = ">=3.10"
 dependencies = []
 
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "mypy", "pandas-stubs"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: takes minutes (full walk-forward); deselect with -m 'not slow'"]
 
 [tool.ruff]
 line-length = 100
