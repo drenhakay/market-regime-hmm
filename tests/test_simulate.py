@@ -63,3 +63,20 @@ def test_igarch_no_collapse(seed: int) -> None:
     assert np.isfinite(var).all()
     assert (var > 0).all()
     assert var.max() < 0.01
+
+
+@pytest.mark.parametrize('generator', ['regime', 'igarch'])
+def test_simulators_contract(generator: str) -> None:
+    n_days = 300
+    if generator == 'regime':
+        prices, truth = regime_prices(TRANSMAT, VOLS, START_DATE, n_days=n_days, seed=0)
+    else:
+        prices, truth = igarch_prices(START_DATE, n_days=n_days, seed=0)
+    assert isinstance(prices, pd.DataFrame)
+    assert list(prices.columns) == ['Open', 'High', 'Low', 'Close']
+    # business days from the start date, the same shape of index as real market data
+    assert prices.index.equals(pd.bdate_range(START_DATE, periods=n_days))
+    assert np.isfinite(prices.to_numpy()).all() and (prices > 0).all().all()
+    # the second output (true states or true variance) lines up day for day with the prices
+    assert isinstance(truth, pd.Series)
+    assert truth.index.equals(prices.index)

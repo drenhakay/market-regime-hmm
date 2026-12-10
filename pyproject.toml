@@ -18,6 +18,8 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["slow: takes minutes (full walk-forward); deselect with -m 'not slow'"]
+addopts = "-p no:anyio"
+filterwarnings = ["ignore::DeprecationWarning:hmmlearn.*"]
 
 [tool.ruff]
 line-length = 100
