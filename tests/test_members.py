@@ -7,7 +7,8 @@ from regime_hmm import scorecard
 from regime_hmm.data import FEATURE_SETS, ewma_var
 from regime_hmm.members import Member, ewma_member, hmm_member, member, member_from_estimator
 from regime_hmm.model import RegimeHMM, walk_forward
-from regime_hmm.scorecard import refit_dates, run_member
+from regime_hmm.scales import ewma
+from regime_hmm.scorecard import check_member, refit_dates, run_member
 from regime_hmm.simulate import regime_prices
 
 MIN_TRAIN, STEP = 1000, 200
@@ -131,3 +132,47 @@ def test_run_member_rejects_bad_output(sandbox, run, message: str) -> None:
         run_member(Member('bad', run), 'X', min_train=MIN_TRAIN, step=STEP)
     # a rejected frame never reaches the cache
     assert not (sandbox / 'members').exists() or not any((sandbox / 'members').iterdir())
+
+
+@member(name='peeks_tomorrow')
+def _peeks_tomorrow(prices, dates, seed):
+    # tomorrow's EWMA contains tomorrow's return
+    v = ewma()(prices).shift(-1).ffill()
+    return v[v.index >= dates[0]].to_frame('v1')
+
+
+@member(name='unseeded', uses_seed=True)
+def _unseeded(prices, dates, seed):
+    v = ewma()(prices) * (1 + np.random.default_rng().random(len(prices)))
+    return v[v.index >= dates[0]].to_frame('v1')
+
+
+def _trains_past_refit(prices, dates, seed):
+    # each block's model also sees the 5 days after its refit date
+    blocks = []
+    for start, stop in zip(dates, [*dates[1:], None]):
+        est = RegimeHMM(n_restarts=1, seed=seed).fit(prices.iloc[: prices.index.get_loc(start) + 5])
+        fc = est.predict_variance(prices if stop is None else prices[prices.index < stop])
+        blocks.append(fc[fc.index >= start])
+    return pd.concat(blocks)
+
+
+@pytest.mark.parametrize(
+    'honest', [ewma_member(), member_from_estimator(RegimeHMM(n_restarts=1), 'hmm')]
+)
+def test_check_member_passes_honest_members(honest: Member) -> None:
+    check_member(honest)
+
+
+@pytest.mark.parametrize(
+    ('bad', 'message'),
+    [
+        (_peeks_tomorrow, 'uses future data'),
+        (Member('trains_past_refit', _trains_past_refit, uses_seed=True), 'uses future data'),
+        (_unseeded, 'different output for the same seed'),
+        (Member('bad_format', _bad_negative), 'not finite and positive'),
+    ],
+)
+def test_check_member_rejects(bad: Member, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        check_member(bad)

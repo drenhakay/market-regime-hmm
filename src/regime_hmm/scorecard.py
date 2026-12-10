@@ -15,9 +15,13 @@ from regime_hmm.data import (
 )
 from regime_hmm.evaluate import forward_labels, har_forecast
 from regime_hmm.members import Member
+from regime_hmm.simulate import regime_prices
 
 HORIZONS = (1, 5, 21)
 KINDS = ('rel', 'abs')
+# simulated market for check_member: calm and stressed regimes, both persistent
+CHECK_TRANSMAT = [[0.98, 0.02], [0.05, 0.95]]
+CHECK_VOLS = [0.005, 0.02]
 
 
 def market_inputs(ticker: str, end: str | None = None, min_train: int = 1000) -> dict:
@@ -108,6 +112,24 @@ def refit_dates(
     return dates[min_train::step]
 
 
+def _check_output(frame: pd.DataFrame, dates: pd.DatetimeIndex, name: str) -> None:
+    """
+    The rules every member's forecast frame must meet; raises ValueError naming the member.
+    """
+    if 'v1' not in frame.columns:
+        raise ValueError(f'member {name!r}: output has no v1 column')
+    if not (frame.index.is_monotonic_increasing and frame.index.is_unique):
+        raise ValueError(f'member {name!r}: forecast dates are not increasing and unique')
+    if frame.index[0] < dates[0]:
+        raise ValueError(
+            f'member {name!r}: first forecast {frame.index[0].date()} is before the '
+            f'first refit date {dates[0].date()}'
+        )
+    # QLIKE takes log(v1), so a zero or negative forecast would break scoring later
+    if not (np.isfinite(frame['v1']).all() and (frame['v1'] > 0).all()):
+        raise ValueError(f'member {name!r}: some v1 forecasts are not finite and positive')
+
+
 def run_member(
     member: Member,
     ticker: str,
@@ -127,21 +149,38 @@ def run_member(
         prices = load_prices(ticker)
         dates = refit_dates(prices, min_train=min_train, step=step)
         frame = member.run(prices, dates, seed)
-        if 'v1' not in frame.columns:
-            raise ValueError(f'member {member.name!r}: output has no v1 column')
-        if not (frame.index.is_monotonic_increasing and frame.index.is_unique):
-            raise ValueError(
-                f'member {member.name!r}: forecast dates are not increasing and unique'
-            )
-        if frame.index[0] < dates[0]:
-            raise ValueError(
-                f'member {member.name!r}: first forecast {frame.index[0].date()} is before the '
-                f'first refit date {dates[0].date()}'
-            )
-        if not (np.isfinite(frame['v1']).all() and (frame['v1'] > 0).all()):
-            raise ValueError(
-                f'member {member.name!r}: some v1 forecasts are not finite and positive'
-            )
+        _check_output(frame, dates, member.name)
         cache.parent.mkdir(parents=True, exist_ok=True)
         frame.to_parquet(cache)
         return frame
+
+
+def check_member(
+    member: Member,
+    n_days: int = 1600,
+    min_train: int = 1000,
+    step: int = 200,
+    seed: int = 0,
+) -> None:
+    prices = regime_prices(CHECK_TRANSMAT, CHECK_VOLS, '2000-01-03', n_days=n_days, seed=seed)[0]
+    dates = refit_dates(prices, min_train=min_train, step=step)
+    full = member.run(prices, dates, seed)
+    _check_output(full, dates, member.name)
+    full_v2 = member.run(prices, dates, seed)
+    if not full_v2.equals(full):
+        raise ValueError(
+            f'member {member.name!r}: different output for the same seed, so results cannot be '
+            'reproduced or cached'
+        )
+    i = prices.index.get_loc(dates[1])
+    for cut in (i - 1, i, i + 2):
+        short = prices.iloc[: cut + 1]
+        short_dates = refit_dates(short, min_train=min_train, step=step)
+        part = member.run(short, short_dates, seed)
+        same = np.isclose(part, full.loc[part.index], rtol=1e-9).all(axis=1)
+        if not same.all():
+            first_bad = part.index[~same][0]
+            raise ValueError(
+                f'member {member.name!r} uses future data: its forecast for {first_bad.date()} '
+                'changed when later prices were removed'
+            )
