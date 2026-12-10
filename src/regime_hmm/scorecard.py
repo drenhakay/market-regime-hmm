@@ -4,8 +4,17 @@ import numpy as np
 import pandas as pd
 
 from regime_hmm.backtest import days_per_year
-from regime_hmm.data import emissions, ewma_var, load_prices
+from regime_hmm.data import (
+    DATA_DIR,
+    FEATURE_SETS,
+    FeatureSet,
+    clean_ticker,
+    emissions,
+    ewma_var,
+    load_prices,
+)
 from regime_hmm.evaluate import forward_labels, har_forecast
+from regime_hmm.members import Member
 
 HORIZONS = (1, 5, 21)
 KINDS = ('rel', 'abs')
@@ -87,3 +96,52 @@ def forecasts(
         },
         index=frame.index,
     )
+
+
+def refit_dates(
+    prices: pd.DataFrame,
+    feature_set: FeatureSet = FEATURE_SETS['std'],
+    min_train: int = 1000,
+    step: int = 21,
+) -> pd.DatetimeIndex:
+    dates = feature_set.features(prices).index
+    return dates[min_train::step]
+
+
+def run_member(
+    member: Member,
+    ticker: str,
+    seed: int = 0,
+    min_train: int = 1000,
+    step: int = 21,
+) -> pd.DataFrame:
+    seed_tag = f'seed{seed}' if member.uses_seed else 'noseed'
+    cache = (
+        DATA_DIR
+        / 'members'
+        / f'{clean_ticker(ticker)}_{member.name}_{seed_tag}_{min_train}_{step}.parquet'
+    )
+    if cache.exists():
+        return pd.read_parquet(cache)
+    else:
+        prices = load_prices(ticker)
+        dates = refit_dates(prices, min_train=min_train, step=step)
+        frame = member.run(prices, dates, seed)
+        if 'v1' not in frame.columns:
+            raise ValueError(f'member {member.name!r}: output has no v1 column')
+        if not (frame.index.is_monotonic_increasing and frame.index.is_unique):
+            raise ValueError(
+                f'member {member.name!r}: forecast dates are not increasing and unique'
+            )
+        if frame.index[0] < dates[0]:
+            raise ValueError(
+                f'member {member.name!r}: first forecast {frame.index[0].date()} is before the '
+                f'first refit date {dates[0].date()}'
+            )
+        if not (np.isfinite(frame['v1']).all() and (frame['v1'] > 0).all()):
+            raise ValueError(
+                f'member {member.name!r}: some v1 forecasts are not finite and positive'
+            )
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        frame.to_parquet(cache)
+        return frame
