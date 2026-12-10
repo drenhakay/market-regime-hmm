@@ -13,10 +13,14 @@ import yfinance as yf
 class FeatureSet:
     """
     Everything needed to build, fit and read one feature set.
-    Builder: Makes the features from data
-    Columns: List of feature columns
-    Rank_col: column that ranks the states
-    Ret_col: column that holds the return
+
+    name: label used in error messages and results
+    builder: function from an OHLC price frame to a frame of features, one row per day
+    columns: feature columns, in the order builder returns them
+    rank_col: column whose state means order the states from calm to stressed
+    ret_col: column holding the daily return, used for variance forecasts
+    standardised: True if ret_col is the return divided by the previous day's EWMA vol;
+        only then can RegimeHMM.predict_variance turn state moments into variances
     """
 
     name: str
@@ -24,6 +28,7 @@ class FeatureSet:
     columns: tuple[str, ...]
     rank_col: str
     ret_col: str
+    standardised: bool = False
 
     def __post_init__(self) -> None:
         if self.rank_col not in self.columns:
@@ -117,6 +122,7 @@ FEATURE_SETS = {
         columns=('Return', 'Vol20', 'Range'),
         rank_col='Vol20',
         ret_col='Return',
+        standardised=False,
     ),
     'std': FeatureSet(
         name='std',
@@ -124,6 +130,7 @@ FEATURE_SETS = {
         columns=('ZRet', 'ZRange'),
         rank_col='ZRange',
         ret_col='ZRet',
+        standardised=True,
     ),
 }
 

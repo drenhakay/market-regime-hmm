@@ -73,6 +73,9 @@ class RegimeHMM(BaseEstimator):
 
         Horizon pushes probabilities forward by that many days.
         """
+        if horizon < 0:
+            raise ValueError('Horizon cannot be < 0.')
+
         check_is_fitted(self)
         features = self.feature_set.builder(prices)
         raw = _filtered_probs(self.hmm_, X_seq=features.to_numpy(), n_past=0)
@@ -85,12 +88,23 @@ class RegimeHMM(BaseEstimator):
             columns=[f'p{i}' for i in range(self.n_states)],
         )
 
-    def predict(self, prices: pd.DataFrame, horizons: tuple[int, ...] = (1, 5, 21)) -> pd.DataFrame:
+    def predict_variance(
+        self, prices: pd.DataFrame, horizons: tuple[int, ...] = (1, 5, 21)
+    ) -> pd.DataFrame:
         """
-        Variance forecasts made at each close. v{h} is expected sum of squared log returns
-        over the next h days, for each h in horizons. Computed as the EWMA variance times
-        the expected squared standardised return.
+        Variance forecasts made at each close. v1 is the model's expected squared log return
+        for the next day. v{h} for h > 1 sums the expected ZRet² over the next h days, with
+        the EWMA held at today's value. That makes v{h} for h > 1 a slight underestimate of
+        the model's own expectation.
         """
+        if not self.feature_set.standardised:
+            raise ValueError(
+                f'feature set {self.feature_set.name!r} is not standardised; '
+                'variance forecasts need standardised returns'
+            )
+        if any(horizon < 1 for horizon in horizons):
+            raise ValueError('Horizon cannot be less than 1')
+
         probs = self.predict_proba(prices)
         q = probs.to_numpy()
         r = self.feature_set.ret_idx
@@ -130,19 +144,26 @@ def walk_forward(
     Replay the model through history. Refit all 'step' days on all earlier data and forecast the
     next step days. Every forecast comes from a model that never saw that day.
     """
+    if step < 1:
+        raise ValueError(f'step must be at least 1; got {step}')
     dates = model.feature_set.builder(prices).index
 
     frames = []
     fits = []
     refit_dates = []
     n = len(dates)
+    if min_train >= n:
+        raise ValueError(
+            f'min_train={min_train} but only {n} feature rows; nothing left to forecast'
+        )
+
     t = min_train
     while t < n:
         end = min(t + step, n)
         fitted = clone(model).fit(prices.loc[: dates[t - 1]])
         history = prices.loc[: dates[end - 1]]
         probs = fitted.predict_proba(history)
-        forecast = fitted.predict(history, horizons)
+        forecast = fitted.predict_variance(history, horizons)
         df = pd.concat([probs, forecast], axis=1)
         block = df.loc[dates[t] : dates[end - 1]]
         frames.append(block)
