@@ -39,7 +39,7 @@ def test_feature_set_frozen() -> None:
 @pytest.mark.parametrize('name', ['current', 'std'])
 def test_features_contract(prices: pd.DataFrame, name: str) -> None:
     fs = FEATURE_SETS[name]
-    feats = fs.builder(prices)
+    feats = fs.features(prices)
     assert isinstance(feats, pd.DataFrame)
     assert tuple(feats.columns) == fs.columns
     assert isinstance(feats.index, pd.DatetimeIndex)
@@ -69,14 +69,19 @@ def test_std_features_no_lookahead(prices: pd.DataFrame) -> None:
     changed = prices.copy()
     cut = prices.index[1000]
     changed.loc[cut:, ['Open', 'High', 'Low', 'Close']] *= 1.5
-    o_feats = std_features(prices)
-    c_feats = std_features(changed)
+    o_feats = FEATURE_SETS['std'].features(prices)
+    c_feats = FEATURE_SETS['std'].features(changed)
     before = o_feats.index < cut
     assert np.allclose(o_feats[before], c_feats[before])
     assert not np.allclose(o_feats.loc[cut:], c_feats.loc[cut:])
     # on the cut day only the return moves; ZRange is divided by the previous day's vol, so it
     # is unchanged
     assert np.isclose(o_feats.loc[cut, 'ZRange'], c_feats.loc[cut, 'ZRange'])
+
+
+def test_std_features_needs_a_scale(prices: pd.DataFrame) -> None:
+    with pytest.raises(ValueError, match='needs a scale'):
+        std_features(prices, None)
 
 
 def test_ewma_var_known_value() -> None:

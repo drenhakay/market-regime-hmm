@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
+from regime_hmm.scales import Scale, ewma
+
 
 @dataclass(frozen=True)
 class FeatureSet:
@@ -15,20 +17,24 @@ class FeatureSet:
     Everything needed to build, fit and read one feature set.
 
     name: label used in error messages and results
-    builder: function from an OHLC price frame to a frame of features, one row per day
+    builder: function from an OHLC price frame and the scale's daily variance (None if there
+        is no scale) to a frame of features, one row per day
     columns: feature columns, in the order builder returns them
     rank_col: column whose state means order the states from calm to stressed
     ret_col: column holding the daily return, used for variance forecasts
-    standardised: True if ret_col is the return divided by the previous day's EWMA vol;
-        only then can RegimeHMM.predict_variance turn state moments into variances
+    scale: function from prices to the daily variance known at each close (presets in
+        regime_hmm.scales). The builder standardises by its previous-day value and
+        RegimeHMM.predict_variance multiplies by it; None means no variance forecasts
+
+    Build features with features(prices), which computes the scale once and passes it on.
     """
 
     name: str
-    builder: Callable[[pd.DataFrame], pd.DataFrame]
+    builder: Callable[[pd.DataFrame, pd.Series | None], pd.DataFrame]
     columns: tuple[str, ...]
     rank_col: str
     ret_col: str
-    standardised: bool = False
+    scale: Scale | None = None
 
     def __post_init__(self) -> None:
         if self.rank_col not in self.columns:
@@ -48,6 +54,10 @@ class FeatureSet:
     @property
     def ret_idx(self) -> int:
         return self.columns.index(self.ret_col)
+
+    def features(self, prices: pd.DataFrame) -> pd.DataFrame:
+        var = None if self.scale is None else self.scale(prices)
+        return self.builder(prices, var)
 
 
 DATA_DIR = Path(__file__).resolve().parents[2] / 'data'
@@ -79,7 +89,7 @@ def load_prices(
     return df
 
 
-def build_features(prices: pd.DataFrame) -> pd.DataFrame:
+def build_features(prices: pd.DataFrame, variance: pd.Series | None = None) -> pd.DataFrame:
     """
     Causal daily feature frame indexed by date, columns == FEATURE_COLS.
     """
@@ -98,15 +108,17 @@ def build_features(prices: pd.DataFrame) -> pd.DataFrame:
     return features
 
 
-def std_features(prices: pd.DataFrame) -> pd.DataFrame:
+def std_features(prices: pd.DataFrame, variance: pd.Series | None) -> pd.DataFrame:
     """
-    Causal daily features standardised by the previous day's EWMA volatility: ZRet is the log
+    Causal daily features standardised by the previous day's scale volatility: ZRet is the log
     return over it, ZRange the log of the log high-low range over it. Starts on the same date as
     build_features; zero-range days are dropped.
     """
+    if variance is None:
+        raise ValueError("std_features needs a scale's variance to standardise by; got None")
     close = prices['Close']
     r = np.log(close).diff()
-    s_prev = np.sqrt(ewma_var(close)).shift(1)
+    s_prev = np.sqrt(variance).shift(1)
 
     z_ret = r / s_prev
     z_range = np.log(np.log(prices['High'] / prices['Low']) / s_prev)
@@ -122,7 +134,6 @@ FEATURE_SETS = {
         columns=('Return', 'Vol20', 'Range'),
         rank_col='Vol20',
         ret_col='Return',
-        standardised=False,
     ),
     'std': FeatureSet(
         name='std',
@@ -130,7 +141,7 @@ FEATURE_SETS = {
         columns=('ZRet', 'ZRange'),
         rank_col='ZRange',
         ret_col='ZRet',
-        standardised=True,
+        scale=ewma(0.94),
     ),
 }
 
@@ -146,7 +157,7 @@ def emissions(
     different columns.
     """
     close = prices['Close']
-    df = feature_set.builder(prices)
+    df = feature_set.features(prices)
     if tuple(df.columns) != feature_set.columns:
         raise ValueError(
             f'{feature_set.name} has columns: {feature_set.columns}\n'

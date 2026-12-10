@@ -9,8 +9,17 @@ from sklearn.exceptions import NotFittedError
 
 import regime_hmm.model as model_mod
 from regime_hmm.backtest import _filtered_probs, walk_forward_states
-from regime_hmm.data import DATA_DIR, FEATURE_SETS, FeatureSet, emissions, ewma_var, load_prices
+from regime_hmm.data import (
+    DATA_DIR,
+    FEATURE_SETS,
+    FeatureSet,
+    emissions,
+    ewma_var,
+    load_prices,
+    std_features,
+)
 from regime_hmm.model import RegimeHMM, WalkForwardResult, walk_forward
+from regime_hmm.scales import ewma, parkinson, parkinson_overnight
 from regime_hmm.scorecard import forecasts
 from regime_hmm.simulate import regime_prices
 
@@ -19,7 +28,7 @@ VOLS = [0.005, 0.02]
 START_DATE = '2000-01-03'
 
 
-def raw_features(prices: pd.DataFrame) -> pd.DataFrame:
+def raw_features(prices: pd.DataFrame, variance: pd.Series | None = None) -> pd.DataFrame:
     # unstandardised log return and log range: their levels differ by regime, so the
     # fitted states can be compared with the true ones
     log_range = np.log(np.log(prices['High'] / prices['Low']))
@@ -58,7 +67,7 @@ def test_predict_proba_contract(fitted: RegimeHMM, data: tuple[pd.DataFrame, pd.
     prices, _ = data
     probs = fitted.predict_proba(prices)
     assert list(probs.columns) == [f'p{k}' for k in range(fitted.n_states)]
-    assert probs.index.equals(fitted.feature_set.builder(prices).index)
+    assert probs.index.equals(fitted.feature_set.features(prices).index)
     assert ((probs >= 0) & (probs <= 1)).all().all()
     assert np.allclose(probs.sum(axis=1), 1)
 
@@ -145,10 +154,45 @@ def test_filter_matches_hmmlearn() -> None:
         assert np.allclose(filtered[t], m.predict_proba(X[: t + 1])[-1], atol=1e-10)
 
 
+PARKINSON_STD = FeatureSet(
+    'std_parkinson', std_features, ('ZRet', 'ZRange'), 'ZRange', 'ZRet', scale=parkinson()
+)
+
+
+def test_custom_scale_drives_features_and_forecast(data: tuple[pd.DataFrame, pd.Series]) -> None:
+    prices, _ = data
+    variance = parkinson()(prices)
+    feats = PARKINSON_STD.features(prices)
+    # features are standardised by yesterday's value of the chosen scale, not EWMA
+    expected_zret = np.log(prices['Close']).diff() / np.sqrt(variance).shift(1)
+    assert np.allclose(feats['ZRet'], expected_zret.loc[feats.index])
+    model = RegimeHMM(feature_set=PARKINSON_STD, n_restarts=1).fit(prices.iloc[:2000])
+    fc = model.predict_variance(prices, (1,))
+    r = PARKINSON_STD.ret_idx
+    zret_sq = model.covars_[:, r, r] + model.means_[:, r] ** 2
+    step = model.predict_proba(prices, horizon=1).to_numpy() @ zret_sq
+    # and the forecast multiplies by today's value of the same scale
+    assert np.allclose(fc['v1'], variance.reindex(fc.index) * step)
+
+
+@pytest.mark.parametrize(
+    'scale', [ewma(), parkinson(), parkinson_overnight()], ids=lambda s: s.__name__
+)
+def test_power_transform_scales_variance(data: tuple[pd.DataFrame, pd.Series], scale) -> None:
+    prices, _ = data
+    fs = FeatureSet('power', std_features, ('ZRet', 'ZRange'), 'ZRange', 'ZRet', scale=scale)
+    model = RegimeHMM(feature_set=fs, n_restarts=1).fit(prices.iloc[:2000])
+    k = 1.7
+    # prices ** k multiplies every log return, log range and gap by k: standardised features
+    # are unchanged and every variance scales by k^2
+    assert np.allclose(model.predict_proba(prices**k), model.predict_proba(prices))
+    assert np.allclose(model.predict_variance(prices**k), model.predict_variance(prices) * k**2)
+
+
 def test_one_state_model_is_scaled_ewma(data: tuple[pd.DataFrame, pd.Series]) -> None:
     prices, _ = data
     model = RegimeHMM(n_states=1, n_restarts=1).fit(prices.iloc[:2000])
-    z = model.feature_set.builder(prices.iloc[:2000])['ZRet']
+    z = model.feature_set.features(prices.iloc[:2000])['ZRet']
     c = model.covars_[0, 0, 0] + model.means_[0, 0] ** 2
     # one state: E[ZRet^2] is the training mean of ZRet^2, up to hmmlearn's min_covar (1e-3)
     assert np.isclose(c, (z**2).mean(), atol=2e-3)

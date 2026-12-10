@@ -8,7 +8,7 @@ from sklearn.base import BaseEstimator, clone
 from sklearn.utils.validation import check_is_fitted
 
 from regime_hmm.backtest import _filtered_probs
-from regime_hmm.data import FEATURE_SETS, FeatureSet, ewma_var
+from regime_hmm.data import FEATURE_SETS, FeatureSet
 from regime_hmm.hmm import fit_hmm
 
 
@@ -52,7 +52,7 @@ class RegimeHMM(BaseEstimator):
         Fit the HMM on the training prices and store its parameters with states ranked by the
         feature set's rank column (0 = calmest)
         """
-        arr = self.feature_set.builder(prices).to_numpy()
+        arr = self.feature_set.features(prices).to_numpy()
         self.hmm_ = fit_hmm(
             arr,
             n_states=self.n_states,
@@ -77,7 +77,7 @@ class RegimeHMM(BaseEstimator):
             raise ValueError('Horizon cannot be < 0.')
 
         check_is_fitted(self)
-        features = self.feature_set.builder(prices)
+        features = self.feature_set.features(prices)
         raw = _filtered_probs(self.hmm_, X_seq=features.to_numpy(), n_past=0)
         ranked = raw[:, self.order_]
         for _ in range(horizon):
@@ -94,10 +94,10 @@ class RegimeHMM(BaseEstimator):
         """
         Variance forecasts made at each close. v1 is the model's expected squared log return
         for the next day. v{h} for h > 1 sums the expected ZRet² over the next h days, with
-        the EWMA held at today's value. That makes v{h} for h > 1 a slight underestimate of
+        the scale held at today's value. That makes v{h} for h > 1 a slight underestimate of
         the model's own expectation.
         """
-        if not self.feature_set.standardised:
+        if self.feature_set.scale is None:
             raise ValueError(
                 f'feature set {self.feature_set.name!r} is not standardised; '
                 'variance forecasts need standardised returns'
@@ -114,10 +114,10 @@ class RegimeHMM(BaseEstimator):
             q = q @ self.transmat_
             multipliers.append(q @ zret_sq)
 
-        ewma = ewma_var(prices['Close']).reindex(probs.index)
-        ewma_arr = ewma.to_numpy()
+        scale = self.feature_set.scale(prices).reindex(probs.index)
+        scale_arr = scale.to_numpy()
         total = np.cumsum(multipliers, axis=0)
-        forecast = {f'v{h}': ewma_arr * total[h - 1] for h in horizons}
+        forecast = {f'v{h}': scale_arr * total[h - 1] for h in horizons}
         return pd.DataFrame(forecast, index=probs.index)
 
     def walk_forward(
@@ -146,7 +146,7 @@ def walk_forward(
     """
     if step < 1:
         raise ValueError(f'step must be at least 1; got {step}')
-    dates = model.feature_set.builder(prices).index
+    dates = model.feature_set.features(prices).index
 
     frames = []
     fits = []
