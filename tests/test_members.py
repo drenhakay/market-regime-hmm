@@ -7,6 +7,7 @@ from regime_hmm import scorecard
 from regime_hmm.data import FEATURE_SETS, ewma_var
 from regime_hmm.members import (
     Member,
+    ensemble_member,
     ewma_member,
     garch_member,
     har_member,
@@ -175,6 +176,7 @@ def _trains_past_refit(prices, dates, seed):
         har_member('range'),
         rarv_member(single_speed=True),
         rarv_member(n_restarts=1),
+        ensemble_member([ewma_member(), har_member('range')]),
         member_from_estimator(RegimeHMM(n_restarts=1), 'hmm'),
     ],
 )
@@ -201,3 +203,42 @@ def test_har_member_names_and_bad_input() -> None:
     assert har_member('returns').name != har_member('range').name
     with pytest.raises(ValueError, match="'returns' or 'range'"):
         har_member('ranges')  # type: ignore[arg-type]
+
+
+def test_ensemble_of_a_member_with_itself_is_that_member(prices: pd.DataFrame) -> None:
+    dates = refit_dates(prices, min_train=MIN_TRAIN, step=STEP)
+    alone = ewma_member().run(prices, dates, 0)
+    doubled = ensemble_member([ewma_member(), ewma_member()]).run(prices, dates, 0)
+    assert np.allclose(doubled['v1'], alone['v1'])
+
+
+def test_ensemble_is_a_weighted_geometric_mean(prices: pd.DataFrame) -> None:
+    @member(name='low')
+    def low(prices: pd.DataFrame, dates: pd.DatetimeIndex, seed: int) -> pd.DataFrame:
+        return pd.DataFrame({'v1': 1e-4}, index=prices.index[prices.index >= dates[0]])
+
+    @member(name='high')
+    def high(prices: pd.DataFrame, dates: pd.DatetimeIndex, seed: int) -> pd.DataFrame:
+        # starts a day later, so the ensemble must keep only dates both members have
+        return pd.DataFrame({'v1': 4e-4}, index=prices.index[prices.index > dates[0]])
+
+    dates = refit_dates(prices, min_train=MIN_TRAIN, step=STEP)
+    equal = ensemble_member([low, high]).run(prices, dates, 0)['v1']
+    weighted = ensemble_member([low, high], weights=[2, 1]).run(prices, dates, 0)['v1']
+    assert equal.index[0] > dates[0]
+    assert np.allclose(equal, 2e-4)  # sqrt(1e-4 * 4e-4)
+    assert np.allclose(weighted, np.exp((2 * np.log(1e-4) + np.log(4e-4)) / 3))
+
+
+def test_ensemble_names_seed_flag_and_bad_inputs() -> None:
+    hmm, har = hmm_member(n_restarts=1), har_member('range')
+    assert ensemble_member([hmm, har]).uses_seed
+    assert not ensemble_member([ewma_member(), har]).uses_seed
+    # different weights of the same members must not share a cache file
+    assert ensemble_member([hmm, har]).name != ensemble_member([hmm, har], weights=[2, 1]).name
+    with pytest.raises(ValueError, match='not enough members'):
+        ensemble_member([har])
+    with pytest.raises(ValueError, match="doesn't match"):
+        ensemble_member([hmm, har], weights=[1.0])
+    with pytest.raises(ValueError, match='positive'):
+        ensemble_member([hmm, har], weights=[1.0, 0.0])

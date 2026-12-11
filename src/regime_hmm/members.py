@@ -112,4 +112,34 @@ def rarv_member(n_states: int = 3, n_restarts: int = 8, single_speed: bool = Fal
     return Member(name=name, run=run, uses_seed=not single_speed)
 
 
+def ensemble_member(members: list[Member], weights: list[float] | None = None) -> Member:
+    if len(members) < 2:
+        raise ValueError('not enough members to create an ensemble')
+    if weights is not None and len(members) != len(weights):
+        raise ValueError(
+            f"no of weights, {len(weights)}, doesn't match no of members, {len(members)}"
+        )
+
+    if weights is None:
+        w = np.ones(len(members))
+    else:
+        w = np.array(weights, dtype=float)
+
+    if (w <= 0).any():
+        raise ValueError('weights have to be positive and non-zero.')
+
+    uses_seed = any(m.uses_seed for m in members)
+    name = 'ens_' + '+'.join(m.name for m in members)
+    if weights is not None:
+        name += '@' + ','.join(str(x) for x in weights)
+
+    def run(prices: pd.DataFrame, dates: pd.DatetimeIndex, seed: int) -> pd.DataFrame:
+        forecasts = [m.run(prices, dates, seed)['v1'] for m in members]
+        df = pd.concat(forecasts, axis=1, join='inner')
+        v1 = np.exp((np.log(df) * w).sum(axis=1) / w.sum())
+        return v1.to_frame('v1')
+
+    return Member(name=name, run=run, uses_seed=uses_seed)
+
+
 BENCHMARKS = [ewma_member(), garch_member(), har_member('returns'), har_member('range')]
