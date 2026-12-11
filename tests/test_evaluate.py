@@ -1,13 +1,16 @@
 import numpy as np
 import pandas as pd
 import pytest
+from arch import arch_model
 
 from regime_hmm.evaluate import (
     bootstrap_skill,
     brier_skill,
     dm_test,
     forward_labels,
+    garch_forecast,
     har_forecast,
+    har_on_dates,
     qlike,
     range_scores,
     walk_forward_logit,
@@ -194,3 +197,45 @@ def test_range_scores_known_values() -> None:
     assert np.isclose(range_scores(onset, y)[0], 0.5 + 0.5 * 0.4)
     assert range_scores(outside, y) == (0.0, 0.0)
     assert np.isnan(range_scores(pd.Series(False, index=idx), y)[1])
+
+
+def test_garch_forecast_follows_the_recursion() -> None:
+    # each block's forecasts must come from parameters fitted before the block, run through
+    # sigma2[t+1] = omega + alpha * r[t]^2 + beta * sigma2[t] on returns in percent
+    close = regime_prices([[0.98, 0.02], [0.05, 0.95]], [0.005, 0.02], '2000-01-03', 1400, 0)[0][
+        'Close'
+    ]
+    dates = close.index[[1000, 1200]]
+    v1 = garch_forecast(close, dates)
+    r = 100 * np.log(close).diff().dropna()
+    for start, stop in [(dates[0], dates[1]), (dates[1], None)]:
+        params = arch_model(r[r.index < start], mean='Zero').fit(disp='off').params
+        block = v1[(v1.index >= start) & ((v1.index < stop) if stop is not None else True)] * 1e4
+        r_block = r.reindex(block.index)
+        # each forecast after the first follows from the previous forecast and that day's return
+        implied = (
+            params['omega'] + params['alpha[1]'] * r_block**2 + params['beta[1]'] * block.shift(1)
+        )
+        assert np.allclose(block.iloc[1:], implied.iloc[1:], rtol=1e-8)
+    assert v1.index[0] == dates[0]
+    assert v1.index.is_unique
+
+
+def test_har_on_dates_is_ols_on_rows_known_before_the_refit() -> None:
+    # one block refitted by hand: OLS on daily, 5 day and 22 day means, trained only on rows whose
+    # target was known at the close before the refit date
+    close = regime_prices([[0.98, 0.02], [0.05, 0.95]], [0.005, 0.02], '2000-01-03', 1300, 0)[0][
+        'Close'
+    ]
+    r2 = np.log(close).diff() ** 2
+    dates = close.index[[1100]]
+    fc = har_on_dates(r2, r2.shift(-1), dates)
+    X = pd.DataFrame({'d': r2, 'w': r2.rolling(5).mean(), 'm': r2.rolling(22).mean()})
+    data = X.join(r2.shift(-1).rename('y')).iloc[:1099].dropna()
+    beta, *_ = np.linalg.lstsq(
+        np.column_stack([np.ones(len(data)), data[['d', 'w', 'm']]]), data['y'], rcond=None
+    )
+    expected = np.maximum(beta[0] + X.loc[fc.index].to_numpy() @ beta[1:], 1e-12)
+    assert fc.index[0] == dates[0]
+    assert fc.index[-1] == close.index[-1]  # the last day has no target yet but is still forecast
+    assert np.allclose(fc, expected, rtol=1e-8)

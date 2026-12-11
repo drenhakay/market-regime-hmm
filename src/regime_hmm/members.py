@@ -2,13 +2,16 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
 
+import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, clone
 
 from regime_hmm.data import FEATURE_SETS, FeatureSet
+from regime_hmm.evaluate import garch_forecast, har_on_dates
 from regime_hmm.model import RegimeHMM
-from regime_hmm.scales import ewma
+from regime_hmm.scales import _parkinson_daily, ewma
 
 Runner = Callable[[pd.DataFrame, pd.DatetimeIndex, int], pd.DataFrame]
 
@@ -69,3 +72,29 @@ def ewma_member(lam: float = 0.94) -> Member:
         return v1.to_frame('v1')
 
     return Member(name=f'ewma_{lam}', run=run)
+
+
+def garch_member() -> Member:
+    def run(prices: pd.DataFrame, dates: pd.DatetimeIndex, seed: int) -> pd.DataFrame:
+        v1 = garch_forecast(prices['Close'], refit_dates=dates)
+        return v1.to_frame('v1')
+
+    return Member(name='garch1,1', run=run)
+
+
+def har_member(daily: Literal['returns', 'range'] = 'returns') -> Member:
+    if daily not in ('returns', 'range'):
+        raise ValueError(f"daily must be 'returns' or 'range'; got {daily!r}")
+
+    def run(prices: pd.DataFrame, dates: pd.DatetimeIndex, seed: int) -> pd.DataFrame:
+        r2 = np.log(prices['Close']).diff() ** 2
+        target = r2.shift(-1)
+        if daily == 'returns':
+            x = r2
+        else:
+            x = _parkinson_daily(prices)
+
+        v1 = har_on_dates(x, target=target, refit_dates=dates)
+        return v1.to_frame('v1')
+
+    return Member(name=f'har_{daily}', run=run)

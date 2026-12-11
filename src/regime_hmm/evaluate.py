@@ -3,6 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
+from arch import arch_model
 from sklearn.linear_model import LinearRegression, LogisticRegression
 
 from regime_hmm.backtest import days_per_year
@@ -229,3 +230,44 @@ def range_scores(alert: pd.Series, label: pd.Series) -> tuple[float, float]:
         float(np.mean(recall)) if recall else np.nan,
         float(np.mean(precision)) if precision else np.nan,
     )
+
+
+def garch_forecast(close: pd.Series, refit_dates: pd.DatetimeIndex) -> pd.Series:
+    r = 100 * np.log(close).diff().dropna()
+    blocks = []
+    for start, stop in zip(refit_dates, [*refit_dates[1:], None]):
+        fitted = arch_model(r[r.index < start], mean='Zero', vol='GARCH', p=1, q=1).fit(disp='off')
+        hist = r if stop is None else r[r.index < stop]
+        block = (
+            arch_model(hist, mean='Zero', vol='GARCH', p=1, q=1)
+            .forecast(fitted.params, horizon=1, start=start, reindex=False)
+            .variance['h.1']
+        )
+        blocks.append(block)
+    return pd.concat(blocks) / 1e4
+
+
+def har_on_dates(
+    daily: pd.Series, target: pd.Series, refit_dates: pd.DatetimeIndex, min_train: int = 0
+) -> pd.Series:
+    mu_5 = daily.rolling(5).mean()
+    mu_22 = daily.rolling(22).mean()
+    cols = ['daily', '5_day_mean', '22_day_mean']
+    df = pd.DataFrame({cols[0]: daily, cols[1]: mu_5, cols[2]: mu_22})
+    df = df.join(target.rename('y'))
+    blocks = []
+    for start, stop in zip(refit_dates, [*refit_dates[1:], None]):
+        pos = df.index.searchsorted(start)
+        train = df.iloc[: pos - 1].dropna()
+        if len(train) < min_train:
+            continue
+
+        test = df[df.index >= start]
+        if stop is not None:
+            test = test[test.index < stop]
+
+        test = test.dropna(subset=cols)
+        model = LinearRegression().fit(train[cols], train['y'])
+        forecast = pd.Series(model.predict(test[cols]), index=test.index)
+        blocks.append(forecast)
+    return np.maximum(pd.concat(blocks), 1e-12)

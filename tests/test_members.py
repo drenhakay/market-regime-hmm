@@ -5,7 +5,15 @@ from sklearn.base import BaseEstimator
 
 from regime_hmm import scorecard
 from regime_hmm.data import FEATURE_SETS, ewma_var
-from regime_hmm.members import Member, ewma_member, hmm_member, member, member_from_estimator
+from regime_hmm.members import (
+    Member,
+    ewma_member,
+    garch_member,
+    har_member,
+    hmm_member,
+    member,
+    member_from_estimator,
+)
 from regime_hmm.model import RegimeHMM, walk_forward
 from regime_hmm.scales import ewma
 from regime_hmm.scorecard import check_member, refit_dates, run_member
@@ -158,7 +166,14 @@ def _trains_past_refit(prices, dates, seed):
 
 
 @pytest.mark.parametrize(
-    'honest', [ewma_member(), member_from_estimator(RegimeHMM(n_restarts=1), 'hmm')]
+    'honest',
+    [
+        ewma_member(),
+        garch_member(),
+        har_member('returns'),
+        har_member('range'),
+        member_from_estimator(RegimeHMM(n_restarts=1), 'hmm'),
+    ],
 )
 def test_check_member_passes_honest_members(honest: Member) -> None:
     check_member(honest)
@@ -176,3 +191,10 @@ def test_check_member_passes_honest_members(honest: Member) -> None:
 def test_check_member_rejects(bad: Member, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         check_member(bad)
+
+
+def test_har_member_names_and_bad_input() -> None:
+    # each input gets its own name, so the two versions never share a cache file
+    assert har_member('returns').name != har_member('range').name
+    with pytest.raises(ValueError, match="'returns' or 'range'"):
+        har_member('ranges')  # type: ignore[arg-type]
