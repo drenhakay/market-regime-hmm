@@ -13,6 +13,7 @@ from regime_hmm.members import (
     hmm_member,
     member,
     member_from_estimator,
+    rarv_member,
 )
 from regime_hmm.model import RegimeHMM, walk_forward
 from regime_hmm.scales import ewma
@@ -172,6 +173,8 @@ def _trains_past_refit(prices, dates, seed):
         garch_member(),
         har_member('returns'),
         har_member('range'),
+        rarv_member(single_speed=True),
+        rarv_member(n_restarts=1),
         member_from_estimator(RegimeHMM(n_restarts=1), 'hmm'),
     ],
 )

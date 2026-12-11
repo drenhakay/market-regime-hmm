@@ -17,6 +17,11 @@ def _parkinson_daily(prices: pd.DataFrame) -> pd.Series:
     return parkinson
 
 
+def _overnight_daily(prices: pd.DataFrame) -> pd.Series:
+    gap = np.log(prices['Open'] / prices['Close'].shift(1))
+    return gap**2 + _parkinson_daily(prices)
+
+
 def ewma(lam: float = 0.94) -> Scale:
     """
     EWMA of squared close-to-close log returns (RiskMetrics). The default scale.
@@ -52,8 +57,7 @@ def parkinson_overnight(lam: float = 0.94) -> Scale:
     """
 
     def scale(prices: pd.DataFrame) -> pd.Series:
-        gap = np.log(prices['Open'] / prices['Close'].shift(1))
-        return _smooth(gap**2 + _parkinson_daily(prices), lam=lam)
+        return _smooth(_overnight_daily(prices), lam=lam)
 
     scale.__name__ = f'parkinson_overnight_{lam}'
     return scale

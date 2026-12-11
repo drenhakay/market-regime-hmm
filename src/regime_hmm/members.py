@@ -11,6 +11,7 @@ from sklearn.base import BaseEstimator, clone
 from regime_hmm.data import FEATURE_SETS, FeatureSet
 from regime_hmm.evaluate import garch_forecast, har_on_dates
 from regime_hmm.model import RegimeHMM
+from regime_hmm.rarv import rarv_forecast
 from regime_hmm.scales import _parkinson_daily, ewma
 
 Runner = Callable[[pd.DataFrame, pd.DatetimeIndex, int], pd.DataFrame]
@@ -98,3 +99,17 @@ def har_member(daily: Literal['returns', 'range'] = 'returns') -> Member:
         return v1.to_frame('v1')
 
     return Member(name=f'har_{daily}', run=run)
+
+
+def rarv_member(n_states: int = 3, n_restarts: int = 8, single_speed: bool = False) -> Member:
+    def run(prices: pd.DataFrame, dates: pd.DatetimeIndex, seed: int) -> pd.DataFrame:
+        template = (
+            None if single_speed else RegimeHMM(n_states=n_states, seed=seed, n_restarts=n_restarts)
+        )
+        return rarv_forecast(prices, refit_dates=dates, hmm=template, seed=seed).to_frame('v1')
+
+    name = 'rarv_single_speed' if single_speed else f'rarv{n_states}'
+    return Member(name=name, run=run, uses_seed=not single_speed)
+
+
+BENCHMARKS = [ewma_member(), garch_member(), har_member('returns'), har_member('range')]
