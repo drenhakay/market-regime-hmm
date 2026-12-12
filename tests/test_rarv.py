@@ -85,9 +85,10 @@ def test_rarv_forecast_uses_the_seed(prices: pd.DataFrame) -> None:
 
 def test_rarv_member_names_and_seed_flag() -> None:
     full, null = rarv_member(), rarv_member(single_speed=True)
-    assert (full.name, full.uses_seed) == ('rarv3', True)
+    assert (full.name, full.uses_seed) == ('rarv3_r8', True)
     assert (null.name, null.uses_seed) == ('rarv_single_speed', False)
-    assert rarv_member(n_states=2).name == 'rarv2'
+    assert rarv_member(n_states=2).name == 'rarv2_r8'
+    assert rarv_member(n_restarts=1).name != full.name
 
 
 def test_rarv_trains_on_rows_known_the_evening_before(

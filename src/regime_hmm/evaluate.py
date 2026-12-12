@@ -179,11 +179,19 @@ def qlike(f: pd.Series, close: pd.Series) -> pd.Series:
     QLIKE loss per day of a variance forecast f made at t for t+1, against squared log return
     on t+1: log(f) + r^2 / f.
 
-    Lower is better.
+    Lower is better. Days with no forecast or no next-day return are dropped; a forecast that is
+    zero, negative or infinite raises, because it would silently drop or dominate the mean.
     """
+    given = f.dropna()
+    bad = given[~np.isfinite(given) | (given <= 0)]
+    if len(bad):
+        raise ValueError(
+            f'qlike needs positive finite forecasts; {len(bad)} are not, first on '
+            f'{bad.index[0].date()}'
+        )
     r = np.log(close).diff()
     r2 = (r**2).shift(-1)
-    loss = (np.log(f) + r2 / f).replace([np.inf, -np.inf], np.nan).dropna()
+    loss = (np.log(f) + r2 / f).dropna()
     return loss
 
 
@@ -270,4 +278,13 @@ def har_on_dates(
         model = LinearRegression().fit(train[cols], train['y'])
         forecast = pd.Series(model.predict(test[cols]), index=test.index)
         blocks.append(forecast)
-    return np.maximum(pd.concat(blocks), 1e-12)
+    out = pd.concat(blocks)
+    # OLS can predict a negative variance; flooring it would hand QLIKE a huge loss on that day
+    # and swamp the mean, so stop instead and let the caller choose a fix
+    bad = out[out <= 0]
+    if len(bad):
+        raise ValueError(
+            f'HAR predicted a non-positive variance on {len(bad)} days, first on '
+            f'{bad.index[0].date()}'
+        )
+    return out

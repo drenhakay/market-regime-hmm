@@ -62,7 +62,7 @@ def hmm_member(
         )
     model = RegimeHMM(feature_set, n_states=n_states, n_restarts=n_restarts)
     return member_from_estimator(
-        model, name=f'hmm{n_states}_{feature_set.name}_{feature_set.scale.__name__}'
+        model, name=f'hmm{n_states}_{feature_set.name}_{feature_set.scale.__name__}_r{n_restarts}'
     )
 
 
@@ -108,7 +108,7 @@ def rarv_member(n_states: int = 3, n_restarts: int = 8, single_speed: bool = Fal
         )
         return rarv_forecast(prices, refit_dates=dates, hmm=template, seed=seed).to_frame('v1')
 
-    name = 'rarv_single_speed' if single_speed else f'rarv{n_states}'
+    name = 'rarv_single_speed' if single_speed else f'rarv{n_states}_r{n_restarts}'
     return Member(name=name, run=run, uses_seed=not single_speed)
 
 
@@ -136,7 +136,8 @@ def ensemble_member(members: list[Member], weights: list[float] | None = None) -
     def run(prices: pd.DataFrame, dates: pd.DatetimeIndex, seed: int) -> pd.DataFrame:
         forecasts = [m.run(prices, dates, seed)['v1'] for m in members]
         df = pd.concat(forecasts, axis=1, join='inner')
-        v1 = np.exp((np.log(df) * w).sum(axis=1) / w.sum())
+        # skipna=False: a member missing a value must leave the day missing, not shift the mean
+        v1 = np.exp((np.log(df) * w).sum(axis=1, skipna=False) / w.sum())
         return v1.to_frame('v1')
 
     return Member(name=name, run=run, uses_seed=uses_seed)

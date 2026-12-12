@@ -239,3 +239,21 @@ def test_har_on_dates_is_ols_on_rows_known_before_the_refit() -> None:
     assert fc.index[0] == dates[0]
     assert fc.index[-1] == close.index[-1]  # the last day has no target yet but is still forecast
     assert np.allclose(fc, expected, rtol=1e-8)
+
+
+def test_qlike_rejects_non_positive_forecasts() -> None:
+    close = pd.Series(100.0, index=pd.bdate_range('2020-01-01', periods=5))
+    f = pd.Series([1e-4, 1e-4, 0.0, 1e-4, np.nan], index=close.index)
+    with pytest.raises(ValueError, match='positive finite'):
+        qlike(f, close)
+
+
+def test_har_on_dates_raises_on_negative_prediction() -> None:
+    # a target that falls as the input rises makes OLS predict below zero on a large input
+    idx = pd.bdate_range('2000-01-03', periods=1300)
+    rng = np.random.default_rng(0)
+    daily = pd.Series(rng.uniform(1e-5, 2e-4, len(idx)), index=idx)
+    daily.iloc[-50:] = 5e-3
+    target = 3e-4 - daily
+    with pytest.raises(ValueError, match='non-positive variance'):
+        har_on_dates(daily, target, idx[[1100]])

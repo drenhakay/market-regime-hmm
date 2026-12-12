@@ -70,7 +70,8 @@ def test_estimator_without_seed_is_seedless() -> None:
 
 
 def test_hmm_member_names_and_scale_check() -> None:
-    assert hmm_member().name == 'hmm3_std_ewma_0.94'
+    assert hmm_member().name == 'hmm3_std_ewma_0.94_r8'
+    assert hmm_member(n_restarts=1).name != hmm_member().name  # separate cache files
     assert hmm_member(n_states=2).name != hmm_member().name
     with pytest.raises(ValueError, match='needs a feature set with a scale'):
         hmm_member(FEATURE_SETS['current'])
@@ -151,6 +152,29 @@ def _peeks_tomorrow(prices, dates, seed):
     return v[v.index >= dates[0]].to_frame('v1')
 
 
+@member(name='peeks_tomorrow_open')
+def _peeks_tomorrow_open(prices, dates, seed):
+    # adds tomorrow's overnight gap, which only shows up when the test prices have gaps
+    gap2 = (np.log(prices['Open'].shift(-1) / prices['Close']) ** 2).fillna(0.0)
+    v = ewma()(prices) + gap2
+    return v[v.index >= dates[0]].to_frame('v1')
+
+
+@member(name='tiny_leak')
+def _tiny_leak(prices, dates, seed):
+    # moves each forecast by 1e-4 of itself in the direction of tomorrow's return
+    r_next = np.log(prices['Close']).diff().shift(-1)
+    v = ewma()(prices) * (1 + 1e-4 * np.sign(r_next).fillna(0.0))
+    return v[v.index >= dates[0]].to_frame('v1')
+
+
+@member(name='seed_liar')
+def _seed_liar(prices, dates, seed):
+    # uses the seed while declaring uses_seed=False, so all seeds would share one cache file
+    v = ewma()(prices) * np.random.default_rng(seed).uniform(0.9, 1.1)
+    return v[v.index >= dates[0]].to_frame('v1')
+
+
 @member(name='unseeded', uses_seed=True)
 def _unseeded(prices, dates, seed):
     v = ewma()(prices) * (1 + np.random.default_rng().random(len(prices)))
@@ -188,6 +212,9 @@ def test_check_member_passes_honest_members(honest: Member) -> None:
     ('bad', 'message'),
     [
         (_peeks_tomorrow, 'uses future data'),
+        (_peeks_tomorrow_open, 'uses future data'),
+        (_tiny_leak, 'uses future data'),
+        (_seed_liar, 'uses_seed is False'),
         (Member('trains_past_refit', _trains_past_refit, uses_seed=True), 'uses future data'),
         (_unseeded, 'different output for the same seed'),
         (Member('bad_format', _bad_negative), 'not finite and positive'),
@@ -242,3 +269,16 @@ def test_ensemble_names_seed_flag_and_bad_inputs() -> None:
         ensemble_member([hmm, har], weights=[1.0])
     with pytest.raises(ValueError, match='positive'):
         ensemble_member([hmm, har], weights=[1.0, 0.0])
+
+
+def test_ensemble_leaves_a_day_missing_when_a_member_is(prices: pd.DataFrame) -> None:
+    @member(name='gappy')
+    def gappy(prices: pd.DataFrame, dates: pd.DatetimeIndex, seed: int) -> pd.DataFrame:
+        v = pd.DataFrame({'v1': 1e-4}, index=prices.index[prices.index >= dates[0]])
+        v.iloc[3] = np.nan
+        return v
+
+    dates = refit_dates(prices, min_train=MIN_TRAIN, step=STEP)
+    out = ensemble_member([ewma_member(), gappy]).run(prices, dates, 0)['v1']
+    assert np.isnan(out.iloc[3])
+    assert np.isfinite(out.drop(out.index[3])).all()

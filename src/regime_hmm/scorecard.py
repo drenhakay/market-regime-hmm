@@ -155,6 +155,19 @@ def run_member(
         return frame
 
 
+def _with_gaps(prices: pd.DataFrame, seed: int) -> pd.DataFrame:
+    # the simulator opens each day at the previous close; real markets gap overnight, and without
+    # gaps a member that reads tomorrow's open would look honest
+    rng = np.random.default_rng(seed + 1)
+    out = prices.copy()
+    gap = rng.normal(0.0, 0.003, len(out))
+    gap[0] = 0.0
+    out['Open'] = out['Close'].shift(1).fillna(out['Open']) * np.exp(gap)
+    out['High'] = out[['High', 'Open']].max(axis=1)
+    out['Low'] = out[['Low', 'Open']].min(axis=1)
+    return out
+
+
 def check_member(
     member: Member,
     n_days: int = 1600,
@@ -162,7 +175,17 @@ def check_member(
     step: int = 200,
     seed: int = 0,
 ) -> None:
-    prices = regime_prices(CHECK_TRANSMAT, CHECK_VOLS, '2000-01-03', n_days=n_days, seed=seed)[0]
+    """
+    Run a member on simulated prices with overnight gaps and raise if its output is badly formed,
+    changes between identical runs, changes with the seed when uses_seed is False, or uses future
+    data (any forecast moves when later prices are removed, around a refit date).
+
+    It cannot see differences in training convention that are not lookahead, such as fitting on
+    one more row whose outcome is known by the refit close; each member's own tests cover that.
+    """
+    prices = _with_gaps(
+        regime_prices(CHECK_TRANSMAT, CHECK_VOLS, '2000-01-03', n_days=n_days, seed=seed)[0], seed
+    )
     dates = refit_dates(prices, min_train=min_train, step=step)
     full = member.run(prices, dates, seed)
     _check_output(full, dates, member.name)
@@ -172,12 +195,18 @@ def check_member(
             f'member {member.name!r}: different output for the same seed, so results cannot be '
             'reproduced or cached'
         )
+    if not member.uses_seed and not member.run(prices, dates, seed + 1).equals(full):
+        raise ValueError(
+            f'member {member.name!r}: output changes with the seed but uses_seed is False, so '
+            'every seed would share one cache file'
+        )
     i = prices.index.get_loc(dates[1])
     for cut in (i - 1, i, i + 2):
         short = prices.iloc[: cut + 1]
         short_dates = refit_dates(short, min_train=min_train, step=step)
         part = member.run(short, short_dates, seed)
-        same = np.isclose(part, full.loc[part.index], rtol=1e-9).all(axis=1)
+        # atol=0: forecasts are around 1e-4, so the default atol of 1e-8 would hide a 1e-4 relative leak
+        same = np.isclose(part, full.loc[part.index], rtol=1e-9, atol=0).all(axis=1)
         if not same.all():
             first_bad = part.index[~same][0]
             raise ValueError(
