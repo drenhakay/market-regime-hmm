@@ -240,14 +240,17 @@ def range_scores(alert: pd.Series, label: pd.Series) -> tuple[float, float]:
     )
 
 
-def garch_forecast(close: pd.Series, refit_dates: pd.DatetimeIndex) -> pd.Series:
+def garch_forecast(close: pd.Series, refit_dates: pd.DatetimeIndex, o: int = 0) -> pd.Series:
+    # o=1 adds the GJR term: a bigger variance response to falls than to rises
     r = 100 * np.log(close).diff().dropna()
     blocks = []
     for start, stop in zip(refit_dates, [*refit_dates[1:], None]):
-        fitted = arch_model(r[r.index < start], mean='Zero', vol='GARCH', p=1, q=1).fit(disp='off')
+        fitted = arch_model(r[r.index < start], mean='Zero', vol='GARCH', p=1, o=o, q=1).fit(
+            disp='off'
+        )
         hist = r if stop is None else r[r.index < stop]
         block = (
-            arch_model(hist, mean='Zero', vol='GARCH', p=1, q=1)
+            arch_model(hist, mean='Zero', vol='GARCH', p=1, o=o, q=1)
             .forecast(fitted.params, horizon=1, start=start, reindex=False)
             .variance['h.1']
         )
