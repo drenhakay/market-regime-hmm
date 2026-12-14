@@ -326,3 +326,15 @@ def test_walk_forward_matches_legacy() -> None:
         new.frame.loc[shared, ['p0', 'p1', 'p2']], old[['p0', 'p1', 'p2']], atol=1e-8
     )
     assert np.allclose(new.frame.loc[shared, ['v1', 'v5']], old_fc[['v1', 'v5']], rtol=1e-8)
+
+
+def test_walk_forward_without_a_scale_gives_probabilities_only(
+    data: tuple[pd.DataFrame, pd.Series],
+) -> None:
+    # the regime alert's feature set has no scale, so there is nothing to forecast variance with
+    prices, _ = data
+    res = walk_forward(
+        RegimeHMM(FEATURE_SETS['current'], n_restarts=1), prices, min_train=1000, step=200
+    )
+    assert list(res.frame.columns) == ['p0', 'p1', 'p2']
+    assert np.allclose(res.frame.sum(axis=1), 1)

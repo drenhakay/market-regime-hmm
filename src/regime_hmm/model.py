@@ -163,8 +163,11 @@ def walk_forward(
         fitted = clone(model).fit(prices.loc[: dates[t - 1]])
         history = prices.loc[: dates[end - 1]]
         probs = fitted.predict_proba(history)
-        forecast = fitted.predict_variance(history, horizons)
-        df = pd.concat([probs, forecast], axis=1)
+        # a feature set with no scale (e.g. the regime alert's) has probabilities only
+        if model.feature_set.scale is None:
+            df = probs
+        else:
+            df = pd.concat([probs, fitted.predict_variance(history, horizons)], axis=1)
         block = df.loc[dates[t] : dates[end - 1]]
         frames.append(block)
         fits.append(fitted)
