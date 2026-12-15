@@ -107,3 +107,32 @@ def check_causal(
                 f'uses future data: its output for {part.index[~same][0].date()} changed when '
                 'later prices were removed'
             )
+
+
+def frontier(table: pd.DataFrame, hmm: str = 'HMM alert (frozen)') -> pd.DataFrame:
+    """
+    The final test's rule for one market (prereg entry 114): the rivals that beat the alert.
+    table has one row per detector and setting, with the columns written by alert/reproduce.py.
+    A rival beats the alert if its missed episodes are no more than the alert's highest over
+    seeds, its entry lag no more than the alert's mean, its false alarms a year no more than the
+    alert's lowest, at least one of these strictly better, and its crisis share no higher than
+    the alert's mean. The alert passes the market if this returns no rows.
+    """
+    ref = table[table['detector'] == hmm].iloc[0]
+    rivals = table[table['detector'] != hmm]
+    missed = rivals['missed (max)']
+    entry = rivals['median entry lag (mean)']
+    false_alarms = rivals['false alarms per year (mean)']
+    no_worse = (
+        (missed <= ref['missed (max)'])
+        & (entry <= ref['median entry lag (mean)'])
+        & (false_alarms <= ref['false alarms per year (min)'])
+        & (rivals['crisis % (mean)'] <= ref['crisis % (mean)'])
+    )
+    better = (
+        (missed < ref['missed (max)'])
+        | (entry < ref['median entry lag (mean)'])
+        | (false_alarms < ref['false alarms per year (min)'])
+    )
+    # a missing entry lag (every episode missed) compares as False, so it never beats the alert
+    return rivals[no_worse & better]

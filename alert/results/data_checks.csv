@@ -1,0 +1,5 @@
+market,rows,duplicate dates,missing or non-positive,high or low widened,zero range kept
+^GSPC,6711,0,0,0,0
+^FTSE,6741,0,0,0,0
+BTC-USD,4376,0,0,0,0
+TLT,6067,0,0,0,0

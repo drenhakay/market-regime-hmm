@@ -1,8 +1,11 @@
 """
-Regenerate the crisis alert's development tables: the frozen alert and its one challenger over
-5 seed sets, and every rival detector, each scored against the price-only crisis benchmark.
+Regenerate the crisis alert's tables: the frozen alert over 5 seed sets and every rival detector,
+each scored against the price-only crisis benchmark.
 
-Run from the repo root:  python alert/reproduce.py
+Run from the repo root:
+  python alert/reproduce.py            development markets, plus the one preregistered challenger
+  python alert/reproduce.py --holdout  the final test on markets never used in development
+                                       (prereg entry 114): run once, reported whatever it shows
 Model runs are cached in data/alert/, so a second run only re-scores. Tables go to alert/results/.
 """
 
@@ -14,13 +17,22 @@ os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 os.environ.setdefault('VECLIB_MAXIMUM_THREADS', '1')
 
 import importlib.util
+import sys
 import warnings
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import pandas as pd
 
-from regime_hmm.alert import CHALLENGER, FEATURES, SEEDS, calibrated_p_crisis, run_alert, score
+from regime_hmm.alert import (
+    CHALLENGER,
+    FEATURES,
+    SEEDS,
+    calibrated_p_crisis,
+    frontier,
+    run_alert,
+    score,
+)
 from regime_hmm.comparators import (
     PENALTIES,
     QUANTILES,
@@ -32,11 +44,16 @@ from regime_hmm.comparators import (
     threshold_alert,
     vol20,
 )
-from regime_hmm.data import DATA_DIR, clean_ticker, load_prices
+from regime_hmm.data import DATA_DIR, clean_ohlc, clean_ticker, load_prices
 from regime_hmm.events import reliability, vol_episodes
 from regime_hmm.scorecard import refit_dates
 
 MARKETS = ('^GSPC', '^FTSE', 'BTC-USD', 'TLT')
+# the final test: equity indices counted, two other asset classes reported only
+COUNTED = ('^NDX', '^N225', '^HSI', '^BVSP')
+CHECKS = ('ETH-USD', 'GLD')
+# fewest walk-forward days before 2019 to fit the calibration map
+MIN_CALIBRATION_DAYS = 250
 SPLIT = pd.Timestamp('2019-01-01')  # S&P development before, already-used window from
 CACHE = DATA_DIR / 'alert'
 OUT = Path(__file__).parent / 'results'
@@ -48,6 +65,11 @@ def _path(ticker: str, name: str) -> Path:
     return CACHE / f'{clean_ticker(ticker)}_{name}.parquet'
 
 
+def _prices(ticker: str) -> pd.DataFrame:
+    # the same fixed cleaning rule for every market (the development data needs none)
+    return clean_ohlc(load_prices(ticker))[0]
+
+
 def _task(job: tuple[str, str, float | int]) -> None:
     # one expensive run, cached; each job runs in its own process
     ticker, kind, arg = job
@@ -55,7 +77,7 @@ def _task(job: tuple[str, str, float | int]) -> None:
     if _path(ticker, name).exists():
         return
     warnings.filterwarnings('ignore')
-    prices = load_prices(ticker)
+    prices = _prices(ticker)
     dates = refit_dates(prices, FEATURES, min_train=1000, step=21)
     if kind == 'frozen':
         out = run_alert(prices, seed=int(arg))[['p_crisis', 'alert']]
@@ -71,28 +93,33 @@ def _task(job: tuple[str, str, float | int]) -> None:
     out.to_parquet(_path(ticker, name))
 
 
-def _jobs() -> list[tuple[str, str, float | int]]:
+def _jobs(markets: tuple[str, ...], challenger: bool) -> list[tuple[str, str, float | int]]:
     jobs = []
-    for ticker in MARKETS:
-        jobs += [(ticker, 'frozen', s) for s in SEEDS] + [(ticker, 'challenger', s) for s in SEEDS]
+    for ticker in markets:
+        jobs += [(ticker, 'frozen', s) for s in SEEDS]
+        if challenger:
+            jobs += [(ticker, 'challenger', s) for s in SEEDS]
         jobs += [(ticker, 'hamilton', 0), (ticker, 'gjr', 0)]
         if HAS_JUMP:
             jobs += [(ticker, 'jump', p) for p in PENALTIES]
     return jobs
 
 
-def _detectors(ticker: str, prices: pd.DataFrame) -> dict[tuple[str, str], dict[int, pd.Series]]:
+def _detectors(
+    ticker: str, prices: pd.DataFrame, challenger: bool
+) -> dict[tuple[str, str], dict[int, pd.Series]]:
     # every detector as {seed: True/False alerts}; single-run detectors use seed 0
     dates = refit_dates(prices, FEATURES, min_train=1000, step=21)
     start = dates[0]
     read = lambda name: pd.read_parquet(_path(ticker, name))
     out = {
         ('HMM alert (frozen)', ''): {s: read(f'frozen_{s}')['alert'] for s in SEEDS},
-        ('HMM alert (range-vol challenger)', ''): {
-            s: read(f'challenger_{s}')['alert'] for s in SEEDS
-        },
         ('Hamilton switching model', ''): {0: read('hamilton_0')['alert']},
     }
+    if challenger:
+        out[('HMM alert (range-vol challenger)', '')] = {
+            s: read(f'challenger_{s}')['alert'] for s in SEEDS
+        }
     measures = {
         'Vol20 rule': vol20(prices),
         'range rule': parkinson_vol(prices),
@@ -114,10 +141,10 @@ def _windows(ticker: str, first: pd.Timestamp) -> list[tuple[str, pd.Timestamp, 
     return [('all', first, None)]
 
 
-def score_market(ticker: str) -> pd.DataFrame:
-    prices = load_prices(ticker)
+def score_market(ticker: str, challenger: bool) -> pd.DataFrame:
+    prices = _prices(ticker)
     bench = vol_episodes(prices)
-    dets = _detectors(ticker, prices)
+    dets = _detectors(ticker, prices, challenger)
     # every detector is scored on the days all of them cover
     first = max(next(iter(runs.values())).index[0] for runs in dets.values())
     rows = []
@@ -172,10 +199,12 @@ def challenger_verdict(scores: pd.DataFrame) -> pd.DataFrame:
     return table
 
 
-def calibration(ticker: str) -> tuple[pd.DataFrame, dict]:
+def calibration(ticker: str) -> tuple[pd.DataFrame, dict] | None:
     # frozen alert, seed 0: raw and calibrated P(crisis) against benchmark days from 2019
-    prices = load_prices(ticker)
+    prices = _prices(ticker)
     p = pd.read_parquet(_path(ticker, f'frozen_{SEEDS[0]}'))['p_crisis']
+    if (p.index < SPLIT).sum() < MIN_CALIBRATION_DAYS:
+        return None  # too little history before 2019 to learn the map (Ethereum)
     cal = calibrated_p_crisis(p, prices)
     outcome = vol_episodes(prices).reindex(cal.index).astype(float)
     base = vol_episodes(prices[prices.index < SPLIT]).reindex(p.index[p.index < SPLIT]).mean()
@@ -189,22 +218,57 @@ def calibration(ticker: str) -> tuple[pd.DataFrame, dict]:
     return table, brier
 
 
-def main() -> None:
-    jobs = _jobs()
+def frontier_verdict(scores: pd.DataFrame) -> pd.DataFrame:
+    """Prereg entry 114, per market and window: which rivals beat the frozen alert."""
+    rows = []
+    for (market, window), table in scores.groupby(['market', 'window'], sort=False):
+        table = table[table['detector'] != 'HMM alert (range-vol challenger)']
+        beaten_by = frontier(table)
+        rows.append(
+            {
+                'market': market,
+                'window': window,
+                'counted': market in COUNTED,
+                'passes': beaten_by.empty,
+                'beaten by': '; '.join(beaten_by['detector'] + ' ' + beaten_by['setting']),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def main(holdout: bool) -> None:
+    markets = COUNTED + CHECKS if holdout else MARKETS
+    tag = 'holdout_' if holdout else ''
     with ProcessPoolExecutor(max_workers=WORKERS, initializer=os.nice, initargs=(15,)) as pool:
-        list(pool.map(_task, jobs))
+        list(pool.map(_task, _jobs(markets, challenger=not holdout)))
     OUT.mkdir(exist_ok=True)
-    scores = pd.concat([score_market(t) for t in MARKETS], ignore_index=True)
-    scores.to_csv(OUT / 'detectors.csv', index=False, float_format='%.3f')
-    verdict = challenger_verdict(scores)
-    verdict.to_csv(OUT / 'challenger_verdict.csv', index=False)
-    tables, briers = zip(*(calibration(t) for t in MARKETS))
-    pd.concat(tables).to_csv(OUT / 'calibration_reliability.csv', index=False, float_format='%.3f')
-    pd.DataFrame(briers).to_csv(OUT / 'calibration_brier.csv', index=False, float_format='%.4f')
+    data = pd.DataFrame([{'market': t, **clean_ohlc(load_prices(t))[1]} for t in markets])
+    data.to_csv(OUT / f'{tag}data_checks.csv', index=False)
+    scores = pd.concat([score_market(t, challenger=not holdout) for t in markets])
+    scores.to_csv(OUT / f'{tag}detectors.csv', index=False, float_format='%.3f')
+    verdict = frontier_verdict(scores)
+    verdict.to_csv(OUT / f'{tag}frontier.csv', index=False)
+    if not holdout:
+        challenger_verdict(scores).to_csv(OUT / 'challenger_verdict.csv', index=False)
+    results = [(t, calibration(t)) for t in markets]
+    kept = [r for _, r in results if r is not None]
+    pd.concat([t for t, _ in kept]).to_csv(
+        OUT / f'{tag}calibration_reliability.csv', index=False, float_format='%.3f'
+    )
+    pd.DataFrame([b for _, b in kept]).to_csv(
+        OUT / f'{tag}calibration_brier.csv', index=False, float_format='%.4f'
+    )
+    print(data.to_string(index=False))
     print(verdict.to_string(index=False))
+    if holdout:
+        counted = verdict[verdict['counted']]
+        print(
+            f'equity claim: passes {int(counted["passes"].sum())} of {len(counted)} '
+            f'(holds if at least 3)'
+        )
     if not HAS_JUMP:
         print("jump model skipped: install it with pip install '.[jump]'")
 
 
 if __name__ == '__main__':
-    main()
+    main(holdout='--holdout' in sys.argv[1:])

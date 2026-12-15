@@ -123,7 +123,19 @@ def entry_exit_lags(alerts: pd.Series, bench: pd.Series) -> pd.DataFrame:
             'shared': shared,
         }
         rows.append(values)
-    return pd.DataFrame(rows)
+    # named columns even with no episodes, so a quiet window scores as nothing missed
+    columns = [
+        'start',
+        'end',
+        'length',
+        'detected',
+        'entry_lag',
+        'model_exit',
+        'exit_lag',
+        'missed',
+        'shared',
+    ]
+    return pd.DataFrame(rows, columns=columns)
 
 
 def false_alarms(
@@ -159,7 +171,8 @@ def false_alarms(
             'flip': flip,
         }
         rows.append(values)
-    return pd.DataFrame(rows)
+    columns = ['start', 'end', 'length', 'overlaps', 'early_warning', 'false_alarm', 'flip']
+    return pd.DataFrame(rows, columns=columns)
 
 
 def fall_recovery(
@@ -222,7 +235,7 @@ def alert_summary(alerts: pd.Series, bench: pd.Series) -> pd.Series:
     lags = entry_exit_lags(alerts, bench)
     fa = false_alarms(alerts, bench)
     # medians skip missed episodes (NaN lags); shared episodes reuse one model spell
-    unshared = lags[~lags['shared']]
+    unshared = lags[~lags['shared'].astype(bool)]
     return pd.Series(
         {
             'episodes': len(lags),
@@ -263,12 +276,19 @@ def seed_scorecard(
         summary = alert_summary(states, bench)
         fa = false_alarms(states, bench)
 
-        lags[seed] = entry_exit_lags(states, bench).set_index('start')['entry_lag']
+        ep_lags = entry_exit_lags(states, bench)
+        # an episode already under way on the first scored day has no true start inside the
+        # window, so it is left out of entry lags and misses; it still stops alerts that overlap
+        # it from counting as false alarms
+        prior = bench[bench.index < states.index[0]]
+        if len(prior) and prior.iloc[-1] and bench.loc[states.index[0]]:
+            ep_lags = ep_lags[ep_lags['start'] != states.index[0]]
+        lags[seed] = ep_lags.set_index('start')['entry_lag']
         crisis[seed] = states
 
         seed_dict = {
-            'missed': summary['missed'],
-            'median entry': summary['median entry lag'],
+            'missed': int(ep_lags['missed'].sum()),
+            'median entry': ep_lags['entry_lag'].median(),
             'false alarms per year': summary['false alarms'] / years,
             'false-alarm days per year': fa.loc[fa['false_alarm'], 'length'].sum() / years,
             'flips per year': summary['flips'] / years,

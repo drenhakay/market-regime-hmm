@@ -7,6 +7,7 @@ from regime_hmm.alert import (
     N_STATES,
     calibrated_p_crisis,
     check_causal,
+    frontier,
     run_alert,
 )
 from regime_hmm.data import DATA_DIR, load_prices
@@ -91,3 +92,32 @@ def test_challenger_features_and_causality(prices: pd.DataFrame) -> None:
     out = run_alert(prices, min_train=MIN_TRAIN, step=STEP, features=CHALLENGER)
     assert list(out.columns) == ['p0', 'p1', 'p2', 'p_crisis', 'alert']
     check_causal(lambda p: run_alert(p, min_train=MIN_TRAIN, step=STEP, features=CHALLENGER))
+
+
+def _row(detector: str, missed: int, entry: float, fa: float, crisis: float, **kw) -> dict:
+    return {
+        'detector': detector,
+        'missed (max)': missed,
+        'median entry lag (mean)': entry,
+        'false alarms per year (mean)': fa,
+        'false alarms per year (min)': kw.get('fa_min', fa),
+        'crisis % (mean)': crisis,
+    }
+
+
+def test_frontier_rule() -> None:
+    hmm = _row('HMM alert (frozen)', 0, 1.0, 1.4, 15.0, fa_min=1.3)
+    table = pd.DataFrame(
+        [
+            hmm,
+            _row('slower, fewer alarms', 0, 3.0, 0.2, 10.0),  # trades speed: does not beat it
+            _row('ties', 0, 1.0, 1.3, 15.0),  # equal everywhere: not strictly better
+            _row('beats it', 0, 1.0, 1.0, 12.0),
+            _row('beats it but always in crisis', 0, -5.0, 0.5, 40.0),
+            _row('misses one', 1, 0.0, 0.1, 5.0),
+            _row('misses everything', 0, float('nan'), 0.0, 1.0),
+        ]
+    )
+    beaten_by = frontier(table)
+    assert list(beaten_by['detector']) == ['beats it']
+    assert frontier(table[~table['detector'].isin(['beats it'])]).empty

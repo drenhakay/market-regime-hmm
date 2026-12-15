@@ -68,6 +68,31 @@ FEATURE_COLS: list[str] = ['Return', 'Vol20', 'Range']
 
 
 # end is exclusive in yfinance
+def clean_ohlc(prices: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
+    """
+    Fixed data rule for markets that were never inspected: drop duplicate dates and rows with a
+    missing or non-positive price, and widen High and Low where Open or Close lies outside them.
+    Returns the cleaned prices and how many rows each step touched; zero-range days are kept but
+    counted, since stale index data shows up as High == Low.
+    """
+    ohlc = ['Open', 'High', 'Low', 'Close']
+    report = {'rows': len(prices)}
+    report['duplicate dates'] = int(prices.index.duplicated().sum())
+    out = prices[~prices.index.duplicated(keep='last')].sort_index()
+    bad = out[ohlc].isna().any(axis=1) | (out[ohlc] <= 0).any(axis=1)
+    report['missing or non-positive'] = int(bad.sum())
+    out = out[~bad].copy()
+    high = out[ohlc].max(axis=1)
+    low = out[ohlc].min(axis=1)
+    # a relative tolerance, so floating-point rounding in adjusted prices is not counted as a repair
+    widen = (high > out['High'] * (1 + 1e-9)) | (low < out['Low'] * (1 - 1e-9))
+    report['high or low widened'] = int(widen.sum())
+    out.loc[widen, 'High'] = high[widen]
+    out.loc[widen, 'Low'] = low[widen]
+    report['zero range kept'] = int((out['High'] == out['Low']).sum())
+    return out, report
+
+
 def load_prices(
     ticker: str = '^GSPC', start: str = '2000-01-01', end: str = '2026-09-10'
 ) -> pd.DataFrame:

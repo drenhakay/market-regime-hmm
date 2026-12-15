@@ -4,7 +4,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from regime_hmm.data import FEATURE_SETS, FeatureSet, emissions, ewma_var, std_features
+from regime_hmm.data import (
+    FEATURE_SETS,
+    FeatureSet,
+    clean_ohlc,
+    emissions,
+    ewma_var,
+    std_features,
+)
 from regime_hmm.simulate import regime_prices
 
 TRANSMAT = [[0.98, 0.02], [0.05, 0.95]]
@@ -91,3 +98,24 @@ def test_ewma_var_known_value() -> None:
     # the first squared return seeds the average; then 0.94 old + 0.06 new
     assert np.isclose(e.iloc[1], r1**2)
     assert np.isclose(e.iloc[2], 0.94 * r1**2 + 0.06 * r2**2)
+
+
+def test_clean_ohlc_rule() -> None:
+    idx = pd.to_datetime(['2020-01-01', '2020-01-02', '2020-01-02', '2020-01-03', '2020-01-06'])
+    prices = pd.DataFrame(
+        {
+            'Open': [100.0, 101.0, 101.5, np.nan, 99.0],
+            'High': [101.0, 102.0, 102.0, 100.0, 98.0],  # last row: open above the high
+            'Low': [99.0, 100.0, 100.0, 98.0, 97.0],
+            'Close': [100.5, 101.5, 101.8, 99.0, 98.5],
+        },
+        index=idx,
+    )
+    clean, report = clean_ohlc(prices)
+    assert report['duplicate dates'] == 1
+    assert report['missing or non-positive'] == 1
+    assert report['high or low widened'] == 1
+    assert list(clean.index) == list(pd.to_datetime(['2020-01-01', '2020-01-02', '2020-01-06']))
+    assert clean.loc['2020-01-02', 'Open'] == 101.5  # the later duplicate is kept
+    assert clean.loc['2020-01-06', 'High'] == 99.0
+    assert (clean['High'] >= clean[['Open', 'Close']].max(axis=1)).all()
