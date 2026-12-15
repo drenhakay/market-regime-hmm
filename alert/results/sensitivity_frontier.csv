@@ -1,0 +1,11 @@
+market,window,counted,passes,beaten by,crisis min length
+^GSPC,to 2018,False,True,,5
+^GSPC,from 2019,False,True,,5
+^FTSE,all,False,True,,5
+BTC-USD,all,False,False,range rule q=0.9,5
+TLT,all,False,True,,5
+^GSPC,to 2018,False,False,range rule q=0.975; GJR-GARCH vol rule q=0.9,20
+^GSPC,from 2019,False,False,GJR-GARCH vol rule q=0.95,20
+^FTSE,all,False,True,,20
+BTC-USD,all,False,True,,20
+TLT,all,False,False,EWMA vol rule q=0.85; EWMA vol rule q=0.9; GJR-GARCH vol rule q=0.85; jump model penalty=20; jump model penalty=50,20

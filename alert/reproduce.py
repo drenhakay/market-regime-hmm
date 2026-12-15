@@ -54,6 +54,8 @@ COUNTED = ('^NDX', '^N225', '^HSI', '^BVSP')
 CHECKS = ('ETH-USD', 'GLD')
 # fewest walk-forward days before 2019 to fit the calibration map
 MIN_CALIBRATION_DAYS = 250
+# crisis lengths for the sensitivity check (prereg entry 116); the verdict uses 10 days
+SENSITIVITY_LENGTHS = (5, 20)
 SPLIT = pd.Timestamp('2019-01-01')  # S&P development before, already-used window from
 CACHE = DATA_DIR / 'alert'
 OUT = Path(__file__).parent / 'results'
@@ -141,9 +143,9 @@ def _windows(ticker: str, first: pd.Timestamp) -> list[tuple[str, pd.Timestamp, 
     return [('all', first, None)]
 
 
-def score_market(ticker: str, challenger: bool) -> pd.DataFrame:
+def score_market(ticker: str, challenger: bool, min_len: int = 10) -> pd.DataFrame:
     prices = _prices(ticker)
-    bench = vol_episodes(prices)
+    bench = vol_episodes(prices, min_len=min_len)
     dets = _detectors(ticker, prices, challenger)
     # every detector is scored on the days all of them cover
     first = max(next(iter(runs.values())).index[0] for runs in dets.values())
@@ -155,6 +157,7 @@ def score_market(ticker: str, challenger: bool) -> pd.DataFrame:
             rows.append(
                 {
                     'market': ticker,
+                    'crisis min length': min_len,
                     'window': window,
                     'detector': name,
                     'setting': setting,
@@ -248,6 +251,18 @@ def main(holdout: bool) -> None:
     scores.to_csv(OUT / f'{tag}detectors.csv', index=False, float_format='%.3f')
     verdict = frontier_verdict(scores)
     verdict.to_csv(OUT / f'{tag}frontier.csv', index=False)
+    # reported only: does the verdict depend on how long a crisis must last?
+    sens = pd.concat(
+        [score_market(t, challenger=False, min_len=n) for n in SENSITIVITY_LENGTHS for t in markets]
+    )
+    sens.to_csv(OUT / f'{tag}sensitivity_detectors.csv', index=False, float_format='%.3f')
+    sens_verdict = pd.concat(
+        [
+            frontier_verdict(g).assign(**{'crisis min length': n})
+            for n, g in sens.groupby('crisis min length')
+        ]
+    )
+    sens_verdict.to_csv(OUT / f'{tag}sensitivity_frontier.csv', index=False)
     if not holdout:
         challenger_verdict(scores).to_csv(OUT / 'challenger_verdict.csv', index=False)
     results = [(t, calibration(t)) for t in markets]
@@ -260,6 +275,7 @@ def main(holdout: bool) -> None:
     )
     print(data.to_string(index=False))
     print(verdict.to_string(index=False))
+    print(sens_verdict.to_string(index=False))
     if holdout:
         counted = verdict[verdict['counted']]
         print(
