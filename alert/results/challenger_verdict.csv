@@ -1,0 +1,3 @@
+market,window,no missed episode,entry no later,"fewer false alarms, outside range",passes
+^GSPC,from 2019,True,False,True,False
+BTC-USD,all,True,True,False,False

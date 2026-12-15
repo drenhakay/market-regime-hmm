@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
-from regime_hmm.scales import Scale, ewma
+from regime_hmm.scales import Scale, ewma, parkinson_overnight
 
 
 @dataclass(frozen=True)
@@ -108,6 +108,22 @@ def build_features(prices: pd.DataFrame, variance: pd.Series | None = None) -> p
     return features
 
 
+def range_vol_features(prices: pd.DataFrame, variance: pd.Series | None = None) -> pd.DataFrame:
+    """
+    The alert's features with Vol20 replaced by range-based EWMA volatility (overnight gap plus
+    high-low range, lambda 0.94), all in %.
+    """
+    close = prices['Close']
+    features = pd.DataFrame(
+        {
+            'Return': np.log(close).diff() * 100,
+            'RangeVol': np.sqrt(parkinson_overnight(0.94)(prices)) * 100,
+            'Range': np.log(prices['High'] / prices['Low']) * 100,
+        }
+    )
+    return features.dropna()
+
+
 def std_features(prices: pd.DataFrame, variance: pd.Series | None) -> pd.DataFrame:
     """
     Causal daily features standardised by the previous day's scale volatility: ZRet is the log
@@ -133,6 +149,13 @@ FEATURE_SETS = {
         builder=build_features,
         columns=('Return', 'Vol20', 'Range'),
         rank_col='Vol20',
+        ret_col='Return',
+    ),
+    'range_vol': FeatureSet(
+        name='range_vol',
+        builder=range_vol_features,
+        columns=('Return', 'RangeVol', 'Range'),
+        rank_col='RangeVol',
         ret_col='Return',
     ),
     'std': FeatureSet(

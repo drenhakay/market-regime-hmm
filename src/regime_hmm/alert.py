@@ -11,13 +11,15 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
-from regime_hmm.data import FEATURE_SETS
+from regime_hmm.data import FEATURE_SETS, FeatureSet
 from regime_hmm.events import recalibrate, seed_scorecard, vol_episodes
 from regime_hmm.model import RegimeHMM, walk_forward
 from regime_hmm.scorecard import CHECK_TRANSMAT, CHECK_VOLS, _with_gaps
 from regime_hmm.simulate import regime_prices
 
 FEATURES = FEATURE_SETS['current']
+# the one preregistered challenger: Vol20 replaced by range-based EWMA volatility
+CHALLENGER = FEATURE_SETS['range_vol']
 N_STATES = 3
 MIN_TRAIN = 1000
 STEP = 21
@@ -27,19 +29,23 @@ SEEDS = (0, 8, 16, 24, 32)
 CALIBRATION_START = pd.Timestamp('2019-01-01')
 
 
-def alert_model(seed: int = 0) -> RegimeHMM:
-    return RegimeHMM(FEATURES, n_states=N_STATES, seed=seed, n_restarts=N_RESTARTS)
+def alert_model(seed: int = 0, features: FeatureSet = FEATURES) -> RegimeHMM:
+    return RegimeHMM(features, n_states=N_STATES, seed=seed, n_restarts=N_RESTARTS)
 
 
 def run_alert(
-    prices: pd.DataFrame, seed: int = 0, min_train: int = MIN_TRAIN, step: int = STEP
+    prices: pd.DataFrame,
+    seed: int = 0,
+    min_train: int = MIN_TRAIN,
+    step: int = STEP,
+    features: FeatureSet = FEATURES,
 ) -> pd.DataFrame:
     """
     Walk-forward state probabilities p0 (calmest) to p2, P(crisis) and the True/False alert, one
     row per day from the first refit. min_train and step exist for fast tests only; the alert
     is defined with the frozen values.
     """
-    frame = walk_forward(alert_model(seed), prices, min_train=min_train, step=step).frame
+    frame = walk_forward(alert_model(seed, features), prices, min_train=min_train, step=step).frame
     out = frame[[f'p{k}' for k in range(N_STATES)]].copy()
     out['p_crisis'] = out[f'p{N_STATES - 1}']
     out['alert'] = out.to_numpy()[:, :N_STATES].argmax(axis=1) == N_STATES - 1

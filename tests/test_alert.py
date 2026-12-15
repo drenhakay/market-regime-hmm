@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from regime_hmm.alert import (
+    CHALLENGER,
     N_STATES,
     calibrated_p_crisis,
     check_causal,
@@ -80,3 +81,13 @@ def test_alert_matches_the_published_version() -> None:
     assert len(shared) == len(old)
     assert np.allclose(new.loc[shared, cols], old.loc[shared, cols], atol=1e-8)
     assert (new.loc[shared, 'alert'] == (old.loc[shared, 'state'] == N_STATES - 1)).all()
+
+
+def test_challenger_features_and_causality(prices: pd.DataFrame) -> None:
+    feats = CHALLENGER.features(prices)
+    assert list(feats.columns) == ['Return', 'RangeVol', 'Range']
+    assert (feats['RangeVol'] > 0).all()
+    # the challenger keeps everything else frozen, so only the features differ
+    out = run_alert(prices, min_train=MIN_TRAIN, step=STEP, features=CHALLENGER)
+    assert list(out.columns) == ['p0', 'p1', 'p2', 'p_crisis', 'alert']
+    check_causal(lambda p: run_alert(p, min_train=MIN_TRAIN, step=STEP, features=CHALLENGER))
