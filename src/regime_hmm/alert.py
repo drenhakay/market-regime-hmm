@@ -18,7 +18,8 @@ from regime_hmm.scorecard import CHECK_TRANSMAT, CHECK_VOLS, _with_gaps
 from regime_hmm.simulate import regime_prices
 
 FEATURES = FEATURE_SETS['current']
-# the one preregistered challenger: Vol20 replaced by range-based EWMA volatility
+# the one challenger model, judged by a rule fixed before it was run: Vol20 replaced by
+# range-based EWMA volatility
 CHALLENGER = FEATURE_SETS['range_vol']
 N_STATES = 3
 MIN_TRAIN = 1000
@@ -111,7 +112,7 @@ def check_causal(
 
 def frontier(table: pd.DataFrame, hmm: str = 'HMM alert (frozen)') -> pd.DataFrame:
     """
-    The final test's rule for one market (prereg entry 114): the rivals that beat the alert.
+    The final test's rule for one market: the rivals that beat the alert.
     table has one row per detector and setting, with the columns written by alert/reproduce.py.
     A rival beats the alert if its missed episodes are no more than the alert's highest over
     seeds, its entry lag no more than the alert's mean, its false alarms a year no more than the

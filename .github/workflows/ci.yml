@@ -20,11 +20,17 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install
-        run: pip install -e ".[dev]"
+        # the development version installs the exact versions behind the published numbers
+        run: |
+          if [ "${{ matrix.python-version }}" = "3.13" ]; then
+            pip install -r requirements-lock.txt && pip install -e ".[dev]" --no-deps
+          else
+            pip install -e ".[dev]"
+          fi
       - name: Lint
         run: |
-          ruff check src tests
-          ruff format --check src tests
+          ruff check src tests alert
+          ruff format --check src tests alert
       - name: Test
         # the slow test needs cached BTC prices, which are not in the repo
         run: pytest -m "not slow" -q

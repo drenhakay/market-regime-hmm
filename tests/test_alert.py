@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -33,6 +35,29 @@ def test_run_alert_contract(alert: pd.DataFrame) -> None:
     # the alert is on exactly when the crisis state is the most likely one
     assert (alert['alert'] == (probs.to_numpy().argmax(axis=1) == N_STATES - 1)).all()
     assert alert['alert'].dtype == bool
+
+
+def _matches_lock() -> bool:
+    # the fitting libraries whose versions decide the fitted numbers
+    from importlib.metadata import version
+
+    lock = Path(__file__).parents[1] / 'requirements-lock.txt'
+    pins = dict(line.split('==') for line in lock.read_text().split() if '==' in line)
+    return all(version(n) == pins[n] for n in ('numpy', 'scipy', 'scikit-learn', 'hmmlearn'))
+
+
+@pytest.mark.skipif(
+    not _matches_lock(), reason='library versions differ from requirements-lock.txt'
+)
+def test_alert_matches_the_saved_simulated_run(alert: pd.DataFrame) -> None:
+    # the saved file was made with the versions in requirements-lock.txt; a failure here means a
+    # library update changed the fitted model, so published numbers may not reproduce
+    saved = pd.read_csv(
+        Path(__file__).parent / 'data' / 'alert_simulated.csv', index_col='date', parse_dates=True
+    )
+    assert alert.index.equals(saved.index)
+    assert (alert['alert'] == saved['alert']).all()
+    np.testing.assert_allclose(alert['p_crisis'], saved['p_crisis'], atol=1e-6)
 
 
 def test_alert_is_causal() -> None:

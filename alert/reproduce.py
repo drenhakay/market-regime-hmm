@@ -3,10 +3,10 @@ Regenerate the crisis alert's tables: the frozen alert over 5 seed sets and ever
 each scored against the price-only crisis benchmark.
 
 Run from the repo root:
-  python alert/reproduce.py            development markets, plus the one preregistered challenger
-  python alert/reproduce.py --holdout  the final test on markets never used in development
-                                       (prereg entries 114, 116 and 117): run once, reported
-                                       whatever it shows
+  python alert/reproduce.py            development markets, plus the one challenger model
+  python alert/reproduce.py --holdout  the final test on markets never used in development,
+                                       with every rule fixed before they were loaded: run once,
+                                       reported whatever it shows
 Prices are downloaded one market at a time and fingerprinted before any model is fitted; a later
 run refuses to start if a price file changed. Model runs are cached in data/alert/, so a second
 run only re-scores. Tables go to alert/results/.
@@ -59,11 +59,11 @@ COUNTED = ('^NDX', '^N225', '^HSI', '^BVSP')
 CHECKS = ('ETH-USD', 'GLD')
 # fewest walk-forward days before 2019 to fit the calibration map
 MIN_CALIBRATION_DAYS = 250
-# crisis lengths for the sensitivity check (prereg entry 116); the verdict uses 10 days
+# crisis lengths for the sensitivity check, reported only; the verdict uses 10 days
 SENSITIVITY_LENGTHS = (5, 20)
-# other crisis benchmarks for the sensitivity check (prereg entry 117), all at the 10-day length
+# other crisis benchmarks for the sensitivity check, reported only, all at the 10-day length
 SENSITIVITY_BENCHMARKS = ('range q=0.8', 'range q=0.95', 'close-to-close q=0.9')
-# fewest scored crises for a market to get a verdict (prereg entry 117)
+# fewest scored crises for a market to get a verdict; below it the market is outside the scope
 MIN_EPISODES = 5
 # single-measure threshold rules, for the matched comparison
 FAMILIES = (
@@ -73,10 +73,10 @@ FAMILIES = (
     'EWMA range vol rule',
     'GJR-GARCH vol rule',
 )
-# the 'Vol20 OR range' rivals (prereg entry 117): Vol20 rule quantiles x range rule quantiles
+# the 'Vol20 OR range' rivals: Vol20 rule quantiles x range rule quantiles
 OR_GRID = ((0.80, 0.85, 0.90), (0.95, 0.975))
 # calibration maps are learned before this date and scored from it; the challenger was judged on
-# S&P from this date (prereg entries 111 and 112)
+# S&P from this date and Bitcoin
 SPLIT = pd.Timestamp('2019-01-01')
 CACHE = DATA_DIR / 'alert'
 OUT = Path(__file__).parent / 'results'
@@ -232,7 +232,10 @@ def score_market(
 
 
 def challenger_verdict(scores: pd.DataFrame) -> pd.DataFrame:
-    """Prereg entries 111 and 112: judged on S&P from 2019 and Bitcoin."""
+    """
+    The challenger replaces the frozen alert only if, on S&P from 2019 and on Bitcoin, it misses
+    no crisis, enters no later, and its worst false-alarm rate is below the frozen alert's best.
+    """
     rows = []
     for market, window in (('^GSPC', 'from 2019'), ('BTC-USD', 'all')):
         sub = scores[(scores['market'] == market) & (scores['window'] == window)].set_index(
@@ -278,7 +281,7 @@ def calibration(ticker: str) -> tuple[pd.DataFrame, dict] | None:
 
 
 def _verdict(table: pd.DataFrame, model: str) -> tuple[str, pd.DataFrame]:
-    # prereg entries 114 and 117: too few crises gives no verdict; missing every crisis fails
+    # too few crises gives no verdict; missing every crisis fails; otherwise the frontier rule
     ref = table[table['detector'] == model].iloc[0]
     beaten_by = frontier(table, hmm=model)
     if ref['episodes'] < MIN_EPISODES:
@@ -289,7 +292,7 @@ def _verdict(table: pd.DataFrame, model: str) -> tuple[str, pd.DataFrame]:
 
 
 def frontier_verdict(scores: pd.DataFrame) -> pd.DataFrame:
-    """Prereg entries 114 and 117, per market and window: which rivals beat the frozen alert."""
+    """The final test's verdict per market and window, and which rivals beat the frozen alert."""
     rows = []
     for (market, window), table in scores.groupby(['market', 'window'], sort=False):
         table = table[table['detector'] != 'HMM alert (range-vol challenger)']
@@ -309,7 +312,7 @@ def frontier_verdict(scores: pd.DataFrame) -> pd.DataFrame:
 
 
 def base_rate(scores: pd.DataFrame) -> pd.DataFrame:
-    """Reported only (entry 117): the verdict each rival would get under the same rule."""
+    """Reported only: the verdict each rival would get under the same rule (the base rate)."""
     rows = []
     for (market, window), table in scores.groupby(['market', 'window'], sort=False):
         table = table[table['detector'] != 'HMM alert (range-vol challenger)']
@@ -322,7 +325,7 @@ def base_rate(scores: pd.DataFrame) -> pd.DataFrame:
 
 def matched(scores: pd.DataFrame) -> pd.DataFrame:
     """
-    Reported only (entry 117): each threshold family's entry lag and misses interpolated over its
+    Reported only: each threshold family's entry lag and misses interpolated over its
     quantile grid at the alert's false-alarm rate. Lead is the family's lag minus the alert's, so
     positive means the alert enters earlier. Outside the family's false-alarm range it is blank.
     """
@@ -377,7 +380,7 @@ def data_checks(markets: tuple[str, ...], path: Path) -> pd.DataFrame:
             }
         )
     table = pd.DataFrame(rows)
-    # pre-declared flags (entry 117): reported, the market is not dropped
+    # data flags fixed before any final-test market was loaded: reported, the market is not dropped
     table['flag: zero range over 1%'] = table['zero range kept'] > 0.01 * table['rows']
     table['flag: gap over 10 days'] = table['gaps over 10 days'] > 0
     if path.exists():

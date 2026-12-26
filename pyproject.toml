@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "regime-hmm"
 version = "0.1.0"
-description = "Predict the volatility of tomorrow, next week and next month"
+description = "A hidden Markov model alert for high-volatility regimes in equity indices"
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.26",
