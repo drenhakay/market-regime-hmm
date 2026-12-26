@@ -88,3 +88,19 @@ def test_vol_episodes_finds_a_known_high_volatility_block() -> None:
     eps = spells(vol_episodes(prices))
     assert len(eps) == 1
     assert (eps['start'].iloc[0], eps['end'].iloc[0]) == (idx[300], idx[339])
+
+
+def test_vol_episodes_with_another_daily_measure() -> None:
+    idx = pd.bdate_range('2010-01-01', periods=600)
+    move = pd.Series(0.005, index=idx)
+    # a 60-day block of large close-to-close moves, ranges unchanged; a ramp, so the q 0.9
+    # threshold falls between calm and crisis values instead of tying with either
+    move.iloc[300:360] = np.linspace(0.02, 0.04, 60)
+    close = 100 * np.exp(move.cumsum())
+    prices = pd.DataFrame(
+        {'Open': close, 'High': close * 1.01, 'Low': close / 1.01, 'Close': close}
+    )
+    # the block shows only in close-to-close moves, which the daily argument swaps in
+    daily = np.log(prices['Close']).diff().abs()
+    eps = spells(vol_episodes(prices, daily=daily))
+    assert (eps['start'].iloc[0], eps['end'].iloc[0]) == (idx[300], idx[359])

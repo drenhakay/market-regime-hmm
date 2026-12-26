@@ -1,0 +1,153 @@
+market,window,detector,verdict
+^GSPC,all,HMM alert (frozen),pass
+^GSPC,all,Hamilton switching model,pass
+^GSPC,all,Vol20 rule q=0.8,fail
+^GSPC,all,Vol20 rule q=0.85,fail
+^GSPC,all,Vol20 rule q=0.9,pass
+^GSPC,all,Vol20 rule q=0.95,pass
+^GSPC,all,Vol20 rule q=0.975,pass
+^GSPC,all,range rule q=0.8,fail
+^GSPC,all,range rule q=0.85,fail
+^GSPC,all,range rule q=0.9,pass
+^GSPC,all,range rule q=0.95,pass
+^GSPC,all,range rule q=0.975,pass
+^GSPC,all,EWMA vol rule q=0.8,fail
+^GSPC,all,EWMA vol rule q=0.85,pass
+^GSPC,all,EWMA vol rule q=0.9,pass
+^GSPC,all,EWMA vol rule q=0.95,pass
+^GSPC,all,EWMA vol rule q=0.975,pass
+^GSPC,all,EWMA range vol rule q=0.8,fail
+^GSPC,all,EWMA range vol rule q=0.85,pass
+^GSPC,all,EWMA range vol rule q=0.9,pass
+^GSPC,all,EWMA range vol rule q=0.95,fail
+^GSPC,all,EWMA range vol rule q=0.975,pass
+^GSPC,all,GJR-GARCH vol rule q=0.8,pass
+^GSPC,all,GJR-GARCH vol rule q=0.85,pass
+^GSPC,all,GJR-GARCH vol rule q=0.9,pass
+^GSPC,all,GJR-GARCH vol rule q=0.95,pass
+^GSPC,all,GJR-GARCH vol rule q=0.975,pass
+^GSPC,all,Vol20 OR range rule q=0.8 or q=0.95,fail
+^GSPC,all,Vol20 OR range rule q=0.8 or q=0.975,fail
+^GSPC,all,Vol20 OR range rule q=0.85 or q=0.95,fail
+^GSPC,all,Vol20 OR range rule q=0.85 or q=0.975,fail
+^GSPC,all,Vol20 OR range rule q=0.9 or q=0.95,pass
+^GSPC,all,Vol20 OR range rule q=0.9 or q=0.975,pass
+^GSPC,all,jump model penalty=0,fail
+^GSPC,all,jump model penalty=5,pass
+^GSPC,all,jump model penalty=10,pass
+^GSPC,all,jump model penalty=20,pass
+^GSPC,all,jump model penalty=50,pass
+^FTSE,all,HMM alert (frozen),pass
+^FTSE,all,Hamilton switching model,fail
+^FTSE,all,Vol20 rule q=0.8,fail
+^FTSE,all,Vol20 rule q=0.85,fail
+^FTSE,all,Vol20 rule q=0.9,pass
+^FTSE,all,Vol20 rule q=0.95,fail
+^FTSE,all,Vol20 rule q=0.975,fail
+^FTSE,all,range rule q=0.8,fail
+^FTSE,all,range rule q=0.85,fail
+^FTSE,all,range rule q=0.9,pass
+^FTSE,all,range rule q=0.95,pass
+^FTSE,all,range rule q=0.975,pass
+^FTSE,all,EWMA vol rule q=0.8,pass
+^FTSE,all,EWMA vol rule q=0.85,pass
+^FTSE,all,EWMA vol rule q=0.9,pass
+^FTSE,all,EWMA vol rule q=0.95,fail
+^FTSE,all,EWMA vol rule q=0.975,fail
+^FTSE,all,EWMA range vol rule q=0.8,fail
+^FTSE,all,EWMA range vol rule q=0.85,pass
+^FTSE,all,EWMA range vol rule q=0.9,pass
+^FTSE,all,EWMA range vol rule q=0.95,fail
+^FTSE,all,EWMA range vol rule q=0.975,fail
+^FTSE,all,GJR-GARCH vol rule q=0.8,pass
+^FTSE,all,GJR-GARCH vol rule q=0.85,pass
+^FTSE,all,GJR-GARCH vol rule q=0.9,pass
+^FTSE,all,GJR-GARCH vol rule q=0.95,pass
+^FTSE,all,GJR-GARCH vol rule q=0.975,pass
+^FTSE,all,Vol20 OR range rule q=0.8 or q=0.95,fail
+^FTSE,all,Vol20 OR range rule q=0.8 or q=0.975,pass
+^FTSE,all,Vol20 OR range rule q=0.85 or q=0.95,pass
+^FTSE,all,Vol20 OR range rule q=0.85 or q=0.975,fail
+^FTSE,all,Vol20 OR range rule q=0.9 or q=0.95,pass
+^FTSE,all,Vol20 OR range rule q=0.9 or q=0.975,pass
+^FTSE,all,jump model penalty=0,fail
+^FTSE,all,jump model penalty=5,pass
+^FTSE,all,jump model penalty=10,fail
+^FTSE,all,jump model penalty=20,fail
+^FTSE,all,jump model penalty=50,pass
+BTC-USD,all,HMM alert (frozen),fail
+BTC-USD,all,Hamilton switching model,fail
+BTC-USD,all,Vol20 rule q=0.8,fail
+BTC-USD,all,Vol20 rule q=0.85,pass
+BTC-USD,all,Vol20 rule q=0.9,pass
+BTC-USD,all,Vol20 rule q=0.95,fail
+BTC-USD,all,Vol20 rule q=0.975,fail
+BTC-USD,all,range rule q=0.8,fail
+BTC-USD,all,range rule q=0.85,fail
+BTC-USD,all,range rule q=0.9,pass
+BTC-USD,all,range rule q=0.95,pass
+BTC-USD,all,range rule q=0.975,pass
+BTC-USD,all,EWMA vol rule q=0.8,pass
+BTC-USD,all,EWMA vol rule q=0.85,pass
+BTC-USD,all,EWMA vol rule q=0.9,pass
+BTC-USD,all,EWMA vol rule q=0.95,pass
+BTC-USD,all,EWMA vol rule q=0.975,pass
+BTC-USD,all,EWMA range vol rule q=0.8,pass
+BTC-USD,all,EWMA range vol rule q=0.85,pass
+BTC-USD,all,EWMA range vol rule q=0.9,pass
+BTC-USD,all,EWMA range vol rule q=0.95,pass
+BTC-USD,all,EWMA range vol rule q=0.975,pass
+BTC-USD,all,GJR-GARCH vol rule q=0.8,fail
+BTC-USD,all,GJR-GARCH vol rule q=0.85,pass
+BTC-USD,all,GJR-GARCH vol rule q=0.9,pass
+BTC-USD,all,GJR-GARCH vol rule q=0.95,pass
+BTC-USD,all,GJR-GARCH vol rule q=0.975,pass
+BTC-USD,all,Vol20 OR range rule q=0.8 or q=0.95,pass
+BTC-USD,all,Vol20 OR range rule q=0.8 or q=0.975,pass
+BTC-USD,all,Vol20 OR range rule q=0.85 or q=0.95,fail
+BTC-USD,all,Vol20 OR range rule q=0.85 or q=0.975,fail
+BTC-USD,all,Vol20 OR range rule q=0.9 or q=0.95,pass
+BTC-USD,all,Vol20 OR range rule q=0.9 or q=0.975,pass
+BTC-USD,all,jump model penalty=0,fail
+BTC-USD,all,jump model penalty=5,fail
+BTC-USD,all,jump model penalty=10,pass
+BTC-USD,all,jump model penalty=20,pass
+BTC-USD,all,jump model penalty=50,pass
+TLT,all,HMM alert (frozen),fail
+TLT,all,Hamilton switching model,pass
+TLT,all,Vol20 rule q=0.8,fail
+TLT,all,Vol20 rule q=0.85,fail
+TLT,all,Vol20 rule q=0.9,pass
+TLT,all,Vol20 rule q=0.95,pass
+TLT,all,Vol20 rule q=0.975,pass
+TLT,all,range rule q=0.8,fail
+TLT,all,range rule q=0.85,fail
+TLT,all,range rule q=0.9,pass
+TLT,all,range rule q=0.95,pass
+TLT,all,range rule q=0.975,pass
+TLT,all,EWMA vol rule q=0.8,pass
+TLT,all,EWMA vol rule q=0.85,pass
+TLT,all,EWMA vol rule q=0.9,pass
+TLT,all,EWMA vol rule q=0.95,pass
+TLT,all,EWMA vol rule q=0.975,pass
+TLT,all,EWMA range vol rule q=0.8,pass
+TLT,all,EWMA range vol rule q=0.85,pass
+TLT,all,EWMA range vol rule q=0.9,pass
+TLT,all,EWMA range vol rule q=0.95,pass
+TLT,all,EWMA range vol rule q=0.975,pass
+TLT,all,GJR-GARCH vol rule q=0.8,pass
+TLT,all,GJR-GARCH vol rule q=0.85,pass
+TLT,all,GJR-GARCH vol rule q=0.9,pass
+TLT,all,GJR-GARCH vol rule q=0.95,fail
+TLT,all,GJR-GARCH vol rule q=0.975,pass
+TLT,all,Vol20 OR range rule q=0.8 or q=0.95,fail
+TLT,all,Vol20 OR range rule q=0.8 or q=0.975,fail
+TLT,all,Vol20 OR range rule q=0.85 or q=0.95,fail
+TLT,all,Vol20 OR range rule q=0.85 or q=0.975,fail
+TLT,all,Vol20 OR range rule q=0.9 or q=0.95,pass
+TLT,all,Vol20 OR range rule q=0.9 or q=0.975,pass
+TLT,all,jump model penalty=0,fail
+TLT,all,jump model penalty=5,fail
+TLT,all,jump model penalty=10,pass
+TLT,all,jump model penalty=20,pass
+TLT,all,jump model penalty=50,pass

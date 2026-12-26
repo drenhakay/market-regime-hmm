@@ -1,0 +1,13 @@
+market,window,counted,episodes,rivals,verdict,beaten by,benchmark
+^GSPC,all,False,21,37,pass,,range q=0.8
+^FTSE,all,False,19,37,fail,GJR-GARCH vol rule q=0.85,range q=0.8
+BTC-USD,all,False,17,37,pass,,range q=0.8
+TLT,all,False,22,37,pass,,range q=0.8
+^GSPC,all,False,6,37,pass,,range q=0.95
+^FTSE,all,False,6,37,fail,jump model penalty=10; jump model penalty=20; jump model penalty=50,range q=0.95
+BTC-USD,all,False,5,37,fail,range rule q=0.9,range q=0.95
+TLT,all,False,10,37,fail,EWMA range vol rule q=0.8; jump model penalty=20,range q=0.95
+^GSPC,all,False,10,37,pass,,close-to-close q=0.9
+^FTSE,all,False,14,37,pass,,close-to-close q=0.9
+BTC-USD,all,False,9,37,fail,range rule q=0.9; jump model penalty=10,close-to-close q=0.9
+TLT,all,False,17,37,fail,EWMA vol rule q=0.85; GJR-GARCH vol rule q=0.85,close-to-close q=0.9

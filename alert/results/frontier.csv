@@ -1,6 +1,5 @@
-market,window,counted,passes,beaten by
-^GSPC,to 2018,False,True,
-^GSPC,from 2019,False,True,
-^FTSE,all,False,True,
-BTC-USD,all,False,False,jump model penalty=5; jump model penalty=10
-TLT,all,False,False,EWMA vol rule q=0.85; GJR-GARCH vol rule q=0.85; jump model penalty=20
+market,window,counted,episodes,rivals,verdict,beaten by
+^GSPC,all,False,11,37,pass,
+^FTSE,all,False,13,37,pass,
+BTC-USD,all,False,12,37,fail,jump model penalty=5; jump model penalty=10
+TLT,all,False,14,37,fail,EWMA vol rule q=0.85; EWMA range vol rule q=0.8; GJR-GARCH vol rule q=0.85; jump model penalty=20

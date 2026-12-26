@@ -29,6 +29,7 @@ def vol_episodes(
     window: int = 11,
     min_len: int = 10,
     pad: int = 5,
+    daily: pd.Series | None = None,
 ) -> pd.Series:
     """
     Crisis benchmark from prices alone, using a hybrid of smoothed and daily Parkinson vol:
@@ -36,11 +37,13 @@ def vol_episodes(
 
     The centred smoothed vol finds episodes (min_len+ days above its q quantile); the daily vol
     sets each start and end within pad days of the smoothed ones. Gaps of pad days or fewer
-    between episodes are merged.
+    between episodes are merged. daily swaps in another daily vol measure (a sensitivity check
+    with absolute close-to-close returns); the default is the range.
     """
-    high = prices['High']
-    low = prices['Low']
-    daily = np.sqrt(np.log(high / low) ** 2 / (4 * np.log(2)))
+    if daily is None:
+        high = prices['High']
+        low = prices['Low']
+        daily = np.sqrt(np.log(high / low) ** 2 / (4 * np.log(2)))
     smoothed = daily.rolling(window, center=True).mean()
     threshold = smoothed.quantile(q)
     above = smoothed > threshold

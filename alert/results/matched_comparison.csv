@@ -1,0 +1,21 @@
+market,window,family,alert false alarms per year,family entry lag,alert entry lag,alert lead (days),family missed,alert missed (max)
+^GSPC,all,Vol20 rule,1.362,,1.400,,,0.000
+^GSPC,all,range rule,1.362,4.264,1.400,2.864,0.000,0.000
+^GSPC,all,EWMA vol rule,1.362,,1.400,,,0.000
+^GSPC,all,EWMA range vol rule,1.362,,1.400,,,0.000
+^GSPC,all,GJR-GARCH vol rule,1.362,2.100,1.400,0.700,0.000,0.000
+^FTSE,all,Vol20 rule,1.289,,0.600,,,0.000
+^FTSE,all,range rule,1.289,3.000,0.600,2.400,0.336,0.000
+^FTSE,all,EWMA vol rule,1.289,,0.600,,,0.000
+^FTSE,all,EWMA range vol rule,1.289,,0.600,,,0.000
+^FTSE,all,GJR-GARCH vol rule,1.289,1.238,0.600,0.638,0.158,0.000
+BTC-USD,all,Vol20 rule,14.675,,-0.500,,,0.000
+BTC-USD,all,range rule,14.675,0.000,-0.500,0.500,0.000,0.000
+BTC-USD,all,EWMA vol rule,14.675,,-0.500,,,0.000
+BTC-USD,all,EWMA range vol rule,14.675,,-0.500,,,0.000
+BTC-USD,all,GJR-GARCH vol rule,14.675,,-0.500,,,0.000
+TLT,all,Vol20 rule,2.223,6.091,3.000,3.091,0.000,0.000
+TLT,all,range rule,2.223,4.925,3.000,1.925,0.000,0.000
+TLT,all,EWMA vol rule,2.223,-2.226,3.000,-5.226,0.000,0.000
+TLT,all,EWMA range vol rule,2.223,,3.000,,,0.000
+TLT,all,GJR-GARCH vol rule,2.223,,3.000,,,0.000

@@ -18,7 +18,7 @@ from statsmodels.tsa.regime_switching.markov_regression import MarkovRegression
 from regime_hmm.data import FEATURE_SETS
 from regime_hmm.evaluate import garch_forecast
 from regime_hmm.events import threshold_states
-from regime_hmm.scales import _parkinson_daily, ewma
+from regime_hmm.scales import _parkinson_daily, ewma, parkinson
 
 # grids traced for each family, so a rival is a speed versus false-alarm curve, not one point
 QUANTILES = (0.80, 0.85, 0.90, 0.95, 0.975)
@@ -37,6 +37,11 @@ def parkinson_vol(prices: pd.DataFrame) -> pd.Series:
 
 def ewma_vol(prices: pd.DataFrame) -> pd.Series:
     return np.sqrt(ewma(0.94)(prices))
+
+
+def ewma_range_vol(prices: pd.DataFrame) -> pd.Series:
+    # the smoothed version of the range rule, so the range family is not a single noisy day
+    return np.sqrt(parkinson(0.94)(prices))
 
 
 def gjr_vol(prices: pd.DataFrame, refit_dates: pd.DatetimeIndex) -> pd.Series:

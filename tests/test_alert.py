@@ -115,7 +115,7 @@ def test_frontier_rule() -> None:
             _row('beats it', 0, 1.0, 1.0, 12.0),
             _row('beats it but always in crisis', 0, -5.0, 0.5, 40.0),
             _row('misses one', 1, 0.0, 0.1, 5.0),
-            _row('misses everything', 0, float('nan'), 0.0, 1.0),
+            _row('misses everything', 3, float('nan'), 0.0, 1.0),
         ]
     )
     beaten_by = frontier(table)

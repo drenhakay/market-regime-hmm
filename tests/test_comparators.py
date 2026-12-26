@@ -4,6 +4,7 @@ import pytest
 
 from regime_hmm.alert import check_causal
 from regime_hmm.comparators import (
+    ewma_range_vol,
     ewma_vol,
     gjr_vol,
     hamilton_alert,
@@ -31,7 +32,7 @@ def _frame(alerts: pd.Series) -> pd.DataFrame:
 
 # the measures and probabilities are checked as numbers: a small leak rarely flips a True/False
 # alert on simulated regimes, but it always moves the number underneath
-@pytest.mark.parametrize('measure', [vol20, parkinson_vol, ewma_vol])
+@pytest.mark.parametrize('measure', [vol20, parkinson_vol, ewma_vol, ewma_range_vol])
 def test_threshold_measures_are_causal(measure) -> None:
     check_causal(lambda p: measure(p).dropna().to_frame('m'))
 

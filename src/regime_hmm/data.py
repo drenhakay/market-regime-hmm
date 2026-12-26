@@ -104,6 +104,9 @@ def load_prices(
         return pd.read_parquet(cache)
     else:
         df = yf.download(ticker, start=start, end=end, auto_adjust=True)
+        # yfinance returns an empty frame on a failed download; never cache that as the data
+        if df.empty:
+            raise ValueError(f'download of {ticker} returned no rows')
 
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)

@@ -1,11 +1,9 @@
-market,window,counted,passes,beaten by,crisis min length
-^GSPC,to 2018,False,True,,5
-^GSPC,from 2019,False,True,,5
-^FTSE,all,False,True,,5
-BTC-USD,all,False,False,range rule q=0.9,5
-TLT,all,False,True,,5
-^GSPC,to 2018,False,False,range rule q=0.975; GJR-GARCH vol rule q=0.9,20
-^GSPC,from 2019,False,False,GJR-GARCH vol rule q=0.95,20
-^FTSE,all,False,True,,20
-BTC-USD,all,False,True,,20
-TLT,all,False,False,EWMA vol rule q=0.85; EWMA vol rule q=0.9; GJR-GARCH vol rule q=0.85; jump model penalty=20; jump model penalty=50,20
+market,window,counted,episodes,rivals,verdict,beaten by,crisis min length
+^GSPC,all,False,16,37,pass,,5
+^FTSE,all,False,15,37,pass,,5
+BTC-USD,all,False,16,37,fail,range rule q=0.9,5
+TLT,all,False,18,37,fail,EWMA range vol rule q=0.8,5
+^GSPC,all,False,5,37,fail,Vol20 rule q=0.8; range rule q=0.975; EWMA vol rule q=0.8; EWMA vol rule q=0.85; Vol20 OR range rule q=0.9 or q=0.975,20
+^FTSE,all,False,4,37,no verdict,,20
+BTC-USD,all,False,3,37,no verdict,,20
+TLT,all,False,7,37,fail,EWMA vol rule q=0.85; EWMA vol rule q=0.9; EWMA range vol rule q=0.8; GJR-GARCH vol rule q=0.85; jump model penalty=20; jump model penalty=50,20

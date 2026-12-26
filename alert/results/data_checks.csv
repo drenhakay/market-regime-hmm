@@ -1,5 +1,5 @@
-market,rows,duplicate dates,missing or non-positive,high or low widened,zero range kept
-^GSPC,6711,0,0,0,0
-^FTSE,6741,0,0,0,0
-BTC-USD,4376,0,0,0,0
-TLT,6067,0,0,0,0
+market,sha256,first,last,rows,duplicate dates,missing or non-positive,high or low widened,zero range kept,gaps over 10 days,longest gap (days),unchanged closes,flag: zero range over 1%,flag: gap over 10 days
+^GSPC,13761516a3285e908cd0b62e53c27c43b5a866a2a6a8e7e539a632901fbc0a06,2000-01-03,2026-09-09,6711,0,0,0,0,0,7,3,False,False
+^FTSE,5232b4cdc61a05f66290ff558221668348e584903b191899043fd7f9ff969d96,2000-01-04,2026-09-09,6741,0,0,0,0,0,5,8,False,False
+BTC-USD,22f8ff69e8d37b86fc536ce744d282bc3198fba5a40e537d5b6eb055d7de7fed,2014-09-17,2026-09-09,4376,0,0,0,0,0,1,1,False,False
+TLT,2b60b88fb217769431e80b2297c26d7af797b0a81fdfe0eb97e2eb36b94fbf27,2002-07-30,2026-09-09,6067,0,0,0,0,0,5,30,False,False
