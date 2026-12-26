@@ -41,8 +41,8 @@ before one.
   exit is the main weakness.
 - **Most false alarms are short.** On the S&P, 17 of the 24 false alarms last 5 days or
   fewer. Bitcoin is far noisier: 153 of its 179 crisis spells last 5 days or fewer.
-- **Holdouts.** The Nasdaq-100 and Ethereum are held back and will be run once, on the final
-  model.
+- **Holdouts.** The Nasdaq-100, Nikkei 225, Hang Seng and Bovespa are held back and will be run
+  once on the final model, with Ethereum and gold run as checks outside equities.
 
 ## Volatility is not direction
 
@@ -82,7 +82,6 @@ src/regime_hmm/ticker_pipeline.py  full pipeline for one ticker: states, backtes
 src/regime_hmm/plots.py            figures (saved to figures/ as TICKER_name.png)
 src/regime_hmm/events.py           price-only vol episodes, detection lag and false alarms
 src/regime_hmm/crosscheck.py       Markov-switching regression cross-check
-src/regime_hmm/testing.py          ad-hoc checks (run: python -m regime_hmm.testing)
 ```
 
 ## Data

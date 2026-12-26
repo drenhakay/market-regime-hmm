@@ -11,8 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # oldest supported and the version used for development
-        python-version: ["3.10", "3.13"]
+        # the version the results were produced and tested on
+        python-version: ["3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,13 +20,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install
-        # the development version installs the exact versions behind the published numbers
-        run: |
-          if [ "${{ matrix.python-version }}" = "3.13" ]; then
-            pip install -r requirements-lock.txt && pip install -e ".[dev]" --no-deps
-          else
-            pip install -e ".[dev]"
-          fi
+        # the exact versions behind the published numbers
+        run: pip install -r requirements-lock.txt && pip install -e ".[dev]" --no-deps
       - name: Lint
         run: |
           ruff check src tests alert
