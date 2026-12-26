@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "mypy", "pandas-stubs"]
+dev = ["pytest", "ruff", "mypy", "pandas-stubs", "threadpoolctl"]
 notebook = ["jupyter>=1.0"]
 jump = ["jumpmodels==0.1.1"]
 
