@@ -1,3 +1,8 @@
+"""
+RegimeHMM, a Gaussian HMM with a scikit-learn style interface, and its expanding-window
+walk-forward.
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -28,14 +33,15 @@ class WalkForwardResult:
 
 class RegimeHMM(BaseEstimator):
     """
-    HMM volatility forecaster with scikit-learn style interface.
-
-    Predicts filtered state probabilities and variance forecasts for any history.
+    Gaussian HMM with a scikit-learn style interface: filtered state probabilities for any
+    history, states ordered from calmest to most volatile. The default features are the crisis
+    alert's. predict_variance needs a standardised feature set such as FEATURE_SETS['std'] and
+    belongs to the closed volatility-forecasting study.
     """
 
     def __init__(
         self,
-        feature_set: FeatureSet = FEATURE_SETS['std'],
+        feature_set: FeatureSet = FEATURE_SETS['current'],
         n_states: int = 3,
         seed: int = 0,
         n_restarts: int = 8,

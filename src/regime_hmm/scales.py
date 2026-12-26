@@ -1,3 +1,8 @@
+"""
+Volatility scales: EWMA of squared returns and of the Parkinson range. The crisis alert's
+challenger and its range-based rivals use them, as did the closed forecasting study.
+"""
+
 from __future__ import annotations
 
 from collections.abc import Callable

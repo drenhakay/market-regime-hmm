@@ -1,3 +1,8 @@
+"""
+Forecasting members for the scoring harness, from the volatility-forecasting study that was closed
+as a negative result. The crisis alert does not use them.
+"""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -104,7 +109,9 @@ def har_member(daily: Literal['returns', 'range'] = 'returns') -> Member:
 def rarv_member(n_states: int = 3, n_restarts: int = 8, single_speed: bool = False) -> Member:
     def run(prices: pd.DataFrame, dates: pd.DatetimeIndex, seed: int) -> pd.DataFrame:
         template = (
-            None if single_speed else RegimeHMM(n_states=n_states, seed=seed, n_restarts=n_restarts)
+            None
+            if single_speed
+            else RegimeHMM(FEATURE_SETS['std'], n_states=n_states, seed=seed, n_restarts=n_restarts)
         )
         return rarv_forecast(prices, refit_dates=dates, hmm=template, seed=seed).to_frame('v1')
 

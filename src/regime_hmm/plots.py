@@ -1,3 +1,7 @@
+"""
+Charts for the original pipeline in the notebook.
+"""
+
 from __future__ import annotations
 
 from pathlib import Path

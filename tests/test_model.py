@@ -23,6 +23,8 @@ from regime_hmm.scales import ewma, parkinson, parkinson_overnight
 from regime_hmm.scorecard import forecasts
 from regime_hmm.simulate import regime_prices
 
+STD = FEATURE_SETS['std']
+
 TRANSMAT = [[0.98, 0.02], [0.05, 0.95]]
 VOLS = [0.005, 0.02]
 START_DATE = '2000-01-03'
@@ -46,12 +48,12 @@ def data() -> tuple[pd.DataFrame, pd.Series]:
 @pytest.fixture(scope='module')
 def fitted(data: tuple[pd.DataFrame, pd.Series]) -> RegimeHMM:
     prices, _ = data
-    return RegimeHMM(n_restarts=2).fit(prices.iloc[:2000])
+    return RegimeHMM(STD, n_restarts=2).fit(prices.iloc[:2000])
 
 
 def test_fit_contract(fitted: RegimeHMM, data: tuple[pd.DataFrame, pd.Series]) -> None:
     prices, _ = data
-    model = RegimeHMM(n_restarts=1)
+    model = RegimeHMM(STD, n_restarts=1)
     assert model.fit(prices.iloc[:600]) is model
     K, d = fitted.n_states, len(fitted.feature_set.columns)
     assert fitted.transmat_.shape == (K, K)
@@ -134,7 +136,7 @@ def test_label_switching_invariance(
     shuffled.means_ = fitted.hmm_.means_[p]
     shuffled.covars_ = fitted.hmm_.covars_[p]
     monkeypatch.setattr(model_mod, 'fit_hmm', lambda *args, **kwargs: shuffled)
-    other = RegimeHMM(n_restarts=2).fit(prices.iloc[:2000])
+    other = RegimeHMM(STD, n_restarts=2).fit(prices.iloc[:2000])
     # ranking must undo the relabelling exactly, so every output is unchanged
     assert np.allclose(other.predict_proba(prices), fitted.predict_proba(prices), atol=1e-12)
     assert np.allclose(other.predict_variance(prices), fitted.predict_variance(prices), rtol=1e-12)
@@ -191,7 +193,7 @@ def test_power_transform_scales_variance(data: tuple[pd.DataFrame, pd.Series], s
 
 def test_one_state_model_is_scaled_ewma(data: tuple[pd.DataFrame, pd.Series]) -> None:
     prices, _ = data
-    model = RegimeHMM(n_states=1, n_restarts=1).fit(prices.iloc[:2000])
+    model = RegimeHMM(STD, n_states=1, n_restarts=1).fit(prices.iloc[:2000])
     z = model.feature_set.features(prices.iloc[:2000])['ZRet']
     c = model.covars_[0, 0, 0] + model.means_[0, 0] ** 2
     # one state: E[ZRet^2] is the training mean of ZRet^2, up to hmmlearn's min_covar (1e-3)
@@ -206,7 +208,7 @@ def test_one_state_model_is_scaled_ewma(data: tuple[pd.DataFrame, pd.Series]) ->
 def test_unfitted_raises(data: tuple[pd.DataFrame, pd.Series]) -> None:
     prices, _ = data
     with pytest.raises(NotFittedError):
-        RegimeHMM().predict_proba(prices)
+        RegimeHMM(STD).predict_proba(prices)
 
 
 def test_unstandardised_features_cannot_forecast_variance(
@@ -236,7 +238,7 @@ def test_walk_forward_bad_arguments_raise(
 ) -> None:
     prices, _ = data
     with pytest.raises(ValueError):
-        walk_forward(RegimeHMM(n_restarts=1), prices, min_train=min_train, step=step)
+        walk_forward(RegimeHMM(STD, n_restarts=1), prices, min_train=min_train, step=step)
 
 
 def test_clone_is_unfitted(fitted: RegimeHMM) -> None:
@@ -259,7 +261,7 @@ def test_regime_recovery(data: tuple[pd.DataFrame, pd.Series]) -> None:
 
 def test_walk_forward_contract(data: tuple[pd.DataFrame, pd.Series]) -> None:
     prices, _ = data
-    res = walk_forward(RegimeHMM(n_restarts=1), prices.iloc[:1600], min_train=1000, step=200)
+    res = walk_forward(RegimeHMM(STD, n_restarts=1), prices.iloc[:1600], min_train=1000, step=200)
     assert isinstance(res, WalkForwardResult)
     assert list(res.frame.columns) == ['p0', 'p1', 'p2', 'v1', 'v5', 'v21']
     assert res.frame.index.is_monotonic_increasing and res.frame.index.is_unique
@@ -276,8 +278,8 @@ def test_walk_forward_no_lookahead(data: tuple[pd.DataFrame, pd.Series]) -> None
     changed = prices.copy()
     cut = prices.index[1450]
     changed.loc[cut:, ['Open', 'High', 'Low', 'Close']] *= 1.5
-    a = walk_forward(RegimeHMM(n_restarts=1), prices, min_train=1000, step=200).frame
-    b = walk_forward(RegimeHMM(n_restarts=1), changed, min_train=1000, step=200).frame
+    a = walk_forward(RegimeHMM(STD, n_restarts=1), prices, min_train=1000, step=200).frame
+    b = walk_forward(RegimeHMM(STD, n_restarts=1), changed, min_train=1000, step=200).frame
     before = a.index < cut
     # forecasts made before the change are untouched; tolerance covers float noise in the fits
     assert np.allclose(a[before], b[before], rtol=1e-8, atol=1e-10)
@@ -287,11 +289,11 @@ def test_walk_forward_no_lookahead(data: tuple[pd.DataFrame, pd.Series]) -> None
 def test_each_block_trained_before_its_refit(data: tuple[pd.DataFrame, pd.Series]) -> None:
     prices, _ = data
     prices = prices.iloc[:1600]
-    res = walk_forward(RegimeHMM(n_restarts=1), prices, min_train=1000, step=200)
+    res = walk_forward(RegimeHMM(STD, n_restarts=1), prices, min_train=1000, step=200)
     for k in [0, len(res.models) - 1]:
         refit = res.refit_dates[k]
         # a fresh fit on everything strictly before the refit date must give the same model
-        ref = RegimeHMM(n_restarts=1).fit(prices.loc[prices.index < refit])
+        ref = RegimeHMM(STD, n_restarts=1).fit(prices.loc[prices.index < refit])
         assert np.allclose(res.models[k].means_, ref.means_)
         assert np.allclose(res.models[k].transmat_, ref.transmat_)
 
@@ -299,13 +301,13 @@ def test_each_block_trained_before_its_refit(data: tuple[pd.DataFrame, pd.Series
 def test_walk_forward_prefix_invariance(data: tuple[pd.DataFrame, pd.Series]) -> None:
     prices, _ = data
     prices = prices.iloc[:1600]
-    full = walk_forward(RegimeHMM(n_restarts=1), prices, min_train=1000, step=200)
+    full = walk_forward(RegimeHMM(STD, n_restarts=1), prices, min_train=1000, step=200)
     for refit in full.refit_dates[1:3]:
         i = prices.index.get_loc(refit)
         # stop the history just before, on and just after a refit date: earlier rows must not move
         for cut in (i - 1, i, i + 2):
             part = walk_forward(
-                RegimeHMM(n_restarts=1), prices.iloc[: cut + 1], min_train=1000, step=200
+                RegimeHMM(STD, n_restarts=1), prices.iloc[: cut + 1], min_train=1000, step=200
             ).frame
             assert np.allclose(part, full.frame.loc[part.index], rtol=1e-9, atol=1e-12)
 
@@ -315,7 +317,7 @@ def test_walk_forward_matches_legacy() -> None:
     if not (DATA_DIR / 'BTC-USD.parquet').exists():
         pytest.skip('needs the cached BTC-USD prices in data/')
     prices = load_prices('BTC-USD')
-    new = walk_forward(RegimeHMM(seed=0), prices)
+    new = walk_forward(RegimeHMM(STD, seed=0), prices)
     # the original walk-forward and forecast code that the earlier results were scored on
     X, dates, _ = emissions(prices, FEATURE_SETS['std'])
     old, params = walk_forward_states(X, dates, seed=0, rank_col=1, ret_col=0, return_params=True)

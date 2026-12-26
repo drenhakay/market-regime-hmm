@@ -21,6 +21,8 @@ from regime_hmm.scales import ewma
 from regime_hmm.scorecard import check_member, refit_dates, run_member
 from regime_hmm.simulate import regime_prices
 
+STD = FEATURE_SETS['std']
+
 MIN_TRAIN, STEP = 1000, 200
 
 
@@ -38,7 +40,7 @@ def sandbox(monkeypatch: pytest.MonkeyPatch, tmp_path, prices: pd.DataFrame):
 
 
 def test_refit_dates_match_walk_forward(prices: pd.DataFrame) -> None:
-    res = walk_forward(RegimeHMM(n_restarts=1), prices, min_train=MIN_TRAIN, step=STEP)
+    res = walk_forward(RegimeHMM(STD, n_restarts=1), prices, min_train=MIN_TRAIN, step=STEP)
     assert refit_dates(prices, min_train=MIN_TRAIN, step=STEP).equals(res.refit_dates)
 
 
@@ -54,8 +56,10 @@ def test_member_decorator() -> None:
 @pytest.mark.parametrize('seed', [0, 3])
 def test_estimator_member_matches_walk_forward(prices: pd.DataFrame, seed: int) -> None:
     dates = refit_dates(prices, min_train=MIN_TRAIN, step=STEP)
-    out = member_from_estimator(RegimeHMM(n_restarts=1), 'hmm').run(prices, dates, seed)
-    ref = walk_forward(RegimeHMM(n_restarts=1, seed=seed), prices, min_train=MIN_TRAIN, step=STEP)
+    out = member_from_estimator(RegimeHMM(STD, n_restarts=1), 'hmm').run(prices, dates, seed)
+    ref = walk_forward(
+        RegimeHMM(STD, n_restarts=1, seed=seed), prices, min_train=MIN_TRAIN, step=STEP
+    )
     assert out.index.equals(ref.frame.index)
     assert np.allclose(out, ref.frame[['v1', 'v5', 'v21']], rtol=1e-9)
 
@@ -66,7 +70,7 @@ def test_estimator_without_seed_is_seedless() -> None:
             self.k = k
 
     assert not member_from_estimator(NoSeed(), 'noseed').uses_seed
-    assert member_from_estimator(RegimeHMM(), 'hmm').uses_seed
+    assert member_from_estimator(RegimeHMM(STD), 'hmm').uses_seed
 
 
 def test_hmm_member_names_and_scale_check() -> None:
@@ -185,7 +189,9 @@ def _trains_past_refit(prices, dates, seed):
     # each block's model also sees the 5 days after its refit date
     blocks = []
     for start, stop in zip(dates, [*dates[1:], None]):
-        est = RegimeHMM(n_restarts=1, seed=seed).fit(prices.iloc[: prices.index.get_loc(start) + 5])
+        est = RegimeHMM(STD, n_restarts=1, seed=seed).fit(
+            prices.iloc[: prices.index.get_loc(start) + 5]
+        )
         fc = est.predict_variance(prices if stop is None else prices[prices.index < stop])
         blocks.append(fc[fc.index >= start])
     return pd.concat(blocks)
@@ -201,7 +207,7 @@ def _trains_past_refit(prices, dates, seed):
         rarv_member(single_speed=True),
         rarv_member(n_restarts=1),
         ensemble_member([ewma_member(), har_member('range')]),
-        member_from_estimator(RegimeHMM(n_restarts=1), 'hmm'),
+        member_from_estimator(RegimeHMM(STD, n_restarts=1), 'hmm'),
     ],
 )
 def test_check_member_passes_honest_members(honest: Member) -> None:

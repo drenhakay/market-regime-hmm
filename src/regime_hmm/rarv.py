@@ -1,3 +1,8 @@
+"""
+Regime-adaptive range volatility (RARV) forecaster, from the volatility-forecasting study that was
+closed as a negative result. Kept so that study's results reproduce; the crisis alert does not use it.
+"""
+
 from __future__ import annotations
 
 import numpy as np

@@ -1,3 +1,7 @@
+"""
+A Markov-switching cross-check of the HMM's regimes, used in the notebook.
+"""
+
 from __future__ import annotations
 
 import numpy as np

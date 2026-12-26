@@ -7,9 +7,26 @@ Run from the repo root:
   python alert/reproduce.py --holdout  the final test on markets never used in development,
                                        with every rule fixed before they were loaded: run once,
                                        reported whatever it shows
+The final test, fixed before any of its markets was loaded:
+  markets   counted: Nasdaq-100, Nikkei 225, Hang Seng, Bovespa (the alert is claimed for equity
+            indices only); reported but not counted: Ethereum, gold
+  verdict   per market, against crises of 10 or more days (events.vol_episodes): the alert fails
+            if a rival misses no more crises, enters no later, has no more false alarms, is
+            strictly better on one of these, and is in crisis no more often (alert.frontier); a
+            market with fewer than 5 crises gets no verdict and is outside the model's scope;
+            missing every crisis is a fail
+  claim     holds if the alert passes at least 3 counted markets
+  rivals    Vol20, one-day range, EWMA, EWMA range and GJR-GARCH threshold rules over QUANTILES,
+            Vol20 OR range rules, the Hamilton switching model, jump models over PENALTIES
+  reported  never part of the verdict: the base rate (rivals that would pass the same rule), a
+            matched comparison at the alert's false-alarm rate, crises of 5 and 20 days, other
+            benchmark thresholds and a close-to-close benchmark, clipped entry lags and their spread,
+            and calibration of the crisis probability
 Prices are downloaded one market at a time and fingerprinted before any model is fitted; a later
 run refuses to start if a price file changed. Model runs are cached in data/alert/, so a second
-run only re-scores. Tables go to alert/results/.
+run only re-scores. Tables go to alert/results/, and each market's daily outputs (benchmark crisis
+days, the alert's probability and call per seed, every rival's call) to alert/results/daily/, so
+the tables can be re-scored without prices or refitting.
 """
 
 import os
@@ -231,6 +248,24 @@ def score_market(
     return pd.DataFrame(rows)
 
 
+def daily_outputs(ticker: str, challenger: bool) -> pd.DataFrame:
+    # one row per day from the first refit; 1/0 for calls, so the file compresses well
+    prices = _prices(ticker)
+    cols = {'benchmark crisis': vol_episodes(prices).astype(int)}
+    for s in SEEDS:
+        run = pd.read_parquet(_path(ticker, f'frozen_{s}'))
+        cols[f'HMM seed {s} p_crisis'] = run['p_crisis']
+        cols[f'HMM seed {s} alert'] = run['alert'].astype(int)
+    for (name, setting), runs in _detectors(ticker, prices, challenger).items():
+        if name == 'HMM alert (frozen)':
+            continue
+        for s, alerts in runs.items():
+            label = ' '.join(x for x in (name, setting, f'seed {s}' if len(runs) > 1 else '') if x)
+            cols[label] = alerts.astype(int)
+    table = pd.DataFrame(cols)
+    return table[table.index >= cols['HMM seed 0 alert'].index[0]]
+
+
 def challenger_verdict(scores: pd.DataFrame) -> pd.DataFrame:
     """
     The challenger replaces the frozen alert only if, on S&P from 2019 and on Bitcoin, it misses
@@ -442,6 +477,13 @@ def main(holdout: bool) -> None:
         sp_2019 = score_market('^GSPC', challenger=True, since=SPLIT)
         chal = pd.concat([sp_2019, scores[scores['market'] == 'BTC-USD']])
         challenger_verdict(chal).to_csv(OUT / 'challenger_verdict.csv', index=False)
+    (OUT / 'daily').mkdir(exist_ok=True)
+    for t in markets:
+        daily_outputs(t, challenger=not holdout).to_csv(
+            OUT / 'daily' / f'{tag}{clean_ticker(t)}.csv.gz',
+            float_format='%.6f',
+            index_label='date',
+        )
     results = [(t, calibration(t)) for t in markets]
     kept = [r for _, r in results if r is not None]
     pd.concat([t for t, _ in kept]).to_csv(

@@ -3,11 +3,14 @@ import pandas as pd
 import pytest
 from scipy.special import expit, logit
 
+from regime_hmm.data import FEATURE_SETS
 from regime_hmm.members import rarv_member
 from regime_hmm.model import RegimeHMM
 from regime_hmm.rarv import fit_rarv, rarv_forecast, rarv_path
 from regime_hmm.scorecard import refit_dates
 from regime_hmm.simulate import regime_prices
+
+STD = FEATURE_SETS['std']
 
 
 def _daily_inputs(n: int, seed: int) -> np.ndarray:
@@ -66,7 +69,7 @@ def prices() -> pd.DataFrame:
 
 def test_rarv_forecast_contract(prices: pd.DataFrame) -> None:
     dates = refit_dates(prices, step=200)
-    for hmm in (None, RegimeHMM(n_restarts=1)):
+    for hmm in (None, RegimeHMM(STD, n_restarts=1)):
         v = rarv_forecast(prices, dates, hmm=hmm, seed=0)
         assert v.index[0] == dates[0]
         assert v.index[-1] == prices.index[-1]  # the last day is forecast too
@@ -77,7 +80,7 @@ def test_rarv_forecast_contract(prices: pd.DataFrame) -> None:
 
 def test_rarv_forecast_uses_the_seed(prices: pd.DataFrame) -> None:
     dates = refit_dates(prices, step=200)
-    hmm = RegimeHMM(n_restarts=1)
+    hmm = RegimeHMM(STD, n_restarts=1)
     same = rarv_forecast(prices, dates, hmm=hmm, seed=0)
     assert same.equals(rarv_forecast(prices, dates, hmm=hmm, seed=0))
     assert not same.equals(rarv_forecast(prices, dates, hmm=hmm, seed=5))
@@ -108,5 +111,5 @@ def test_rarv_trains_on_rows_known_the_evening_before(
     monkeypatch.setattr(rarv, 'fit_rarv', recording_fit)
     dates = refit_dates(prices, step=200)
     rarv.rarv_forecast(prices, dates, hmm=None)
-    idx = RegimeHMM().feature_set.features(prices).index
+    idx = RegimeHMM(STD).feature_set.features(prices).index
     assert seen == [idx.searchsorted(d) - 1 for d in dates]

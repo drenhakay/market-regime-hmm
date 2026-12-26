@@ -1,3 +1,8 @@
+"""
+The crisis benchmark (vol_episodes) and the scoring of any detector against it: missed crises,
+entry and exit lags, false alarms, and calibration of a crisis probability.
+"""
+
 from __future__ import annotations
 
 import numpy as np

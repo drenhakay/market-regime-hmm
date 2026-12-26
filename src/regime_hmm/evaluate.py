@@ -1,3 +1,8 @@
+"""
+Forecast evaluation (QLIKE, Diebold-Mariano, HAR) from the closed volatility-forecasting study.
+garch_forecast also gives the crisis alert's GJR-GARCH rival its forecasts.
+"""
+
 from __future__ import annotations
 
 import numpy as np

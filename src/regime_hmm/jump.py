@@ -1,3 +1,7 @@
+"""
+Statistical jump model fitted walk-forward, one of the crisis alert's rivals.
+"""
+
 from __future__ import annotations
 
 import numpy as np

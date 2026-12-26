@@ -1,3 +1,8 @@
+"""
+refit_dates sets the walk-forward schedule shared by the crisis alert and every rival. The member
+runner and its checks score volatility forecasts for the closed forecasting study.
+"""
+
 from __future__ import annotations
 
 import numpy as np

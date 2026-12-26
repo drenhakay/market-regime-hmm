@@ -1,3 +1,7 @@
+"""
+Simulated prices with known regimes, used by the tests.
+"""
+
 from __future__ import annotations
 
 import numpy as np

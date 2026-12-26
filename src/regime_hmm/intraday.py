@@ -1,3 +1,8 @@
+"""
+Binance intraday bars and daily features built from them, from an exploratory test of intraday
+inputs. The crisis alert does not use them.
+"""
+
 from __future__ import annotations
 
 import urllib.request

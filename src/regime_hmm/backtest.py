@@ -1,3 +1,8 @@
+"""
+The original walk-forward pipeline behind the notebook. model.py's walk_forward reproduces its
+alert day for day.
+"""
+
 from __future__ import annotations
 
 from itertools import groupby

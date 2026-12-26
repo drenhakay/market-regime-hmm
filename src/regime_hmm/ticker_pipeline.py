@@ -1,3 +1,7 @@
+"""
+Runs the original pipeline on one ticker for the notebook: fit, backtest and plots.
+"""
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd

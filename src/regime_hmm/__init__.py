@@ -1,5 +1,6 @@
 """
-Volatility forecaster built on a hidden Markov model, with a scikit-learn style API.
+A hidden Markov model alert for high-volatility regimes in equity indices, with a scikit-learn
+style API. The volatility-forecasting tools come from a study that was closed as a negative result.
 """
 
 from importlib.metadata import version

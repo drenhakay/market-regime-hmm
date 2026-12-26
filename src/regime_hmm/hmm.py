@@ -1,3 +1,7 @@
+"""
+The original HMM fitting code behind the notebook; model.py's RegimeHMM supersedes it.
+"""
+
 from __future__ import annotations
 
 from itertools import groupby
