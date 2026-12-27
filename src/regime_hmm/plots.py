@@ -1,5 +1,5 @@
 """
-Charts for the original pipeline in the notebook.
+Charts for the original pipeline in the notebook, and for the crisis alert on the test indices.
 """
 
 from __future__ import annotations
@@ -228,4 +228,98 @@ def plot_transition_heatmap(
     for spine in ax.spines.values():
         spine.set_visible(False)
     _save(fig, 'transition_heatmap.png', ticker)
+    return fig
+
+
+def _runs(flag: pd.Series) -> list[tuple[pd.Timestamp, pd.Timestamp]]:
+    """
+    Start and end dates of each run of True days.
+    """
+    on = flag.astype(int)
+    starts = flag.index[on.diff().fillna(on.iloc[0]) == 1]
+    ends = flag.index[on.diff(-1).fillna(on.iloc[-1]) == 1]
+    return list(zip(starts, ends))
+
+
+def _log_ticks(lo: float, hi: float) -> list[float]:
+    """
+    Round ticks inside [lo, hi] for a log axis (1, 1.5, 2, 3, 5 and 7 times a power of ten);
+    LogLocator leaves too few when a series spans about one decade.
+    """
+    decades = range(int(np.floor(np.log10(lo))), int(np.ceil(np.log10(hi))) + 1)
+    ticks = [m * 10**e for e in decades for m in (1, 1.5, 2, 3, 5, 7) if lo <= m * 10**e <= hi]
+    while len(ticks) > 6:
+        ticks = ticks[::2]
+    return ticks
+
+
+def plot_alert_vs_benchmark(
+    daily: pd.DataFrame, close: pd.Series, name: str, ticker: str
+) -> Figure:
+    """
+    Close price (log axis) with the benchmark crises shaded, and two strips below comparing
+    benchmark crisis days with the walk-forward alert's days (seed 0). daily is one market's
+    daily output from alert/reproduce.py.
+    """
+    bench = daily['benchmark crisis'].astype(bool)
+    alert = daily['HMM seed 0 alert'].astype(bool)
+    close = close.loc[daily.index]
+    blue, orange = STRATEGY_COLORS['regime overlay'], STRATEGY_COLORS['buy & hold']
+
+    fig, (ax, strip) = plt.subplots(
+        2, 1, figsize=(11, 4.6), sharex=True, gridspec_kw={'height_ratios': [6, 1], 'hspace': 0.08}
+    )
+    fig.patch.set_facecolor(SURFACE)
+    _style(ax)
+    for start, end in _runs(bench):
+        ax.axvspan(start, end, color=orange, alpha=0.22, lw=0)
+    ax.plot(close.index, close, color=INK, lw=1.2)
+    ax.set_yscale('log')
+    ax.set_yticks(_log_ticks(close.min(), close.max()))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f'{v:,.0f}'))
+    ax.yaxis.set_minor_formatter(NullFormatter())
+    ax.set_ylabel(f'{name} (log scale)', color=INK_2, fontsize=9)
+    ax.tick_params(axis='x', length=0)  # the dates are labelled on the strip below
+    ax.set_title(
+        f'{name}, out of sample: the alert against the benchmark crises',
+        loc='left',
+        color=INK,
+        fontsize=12,
+    )
+
+    # benchmark crisis days on the upper strip, alert days on the lower one
+    strip.set_facecolor(SURFACE)
+    for row, flag, colour, label in (
+        (1, bench, orange, 'Benchmark crisis'),
+        (0, alert, blue, 'HMM alert'),
+    ):
+        for start, end in _runs(flag):
+            strip.axvspan(
+                start, end, ymin=row * 0.5 + 0.06, ymax=row * 0.5 + 0.44, color=colour, lw=0
+            )
+        strip.text(
+            -0.005,
+            row * 0.5 + 0.25,
+            label,
+            transform=strip.transAxes,
+            ha='right',
+            va='center',
+            color=INK,
+            fontsize=9,
+        )
+    strip.set_yticks([])
+    strip.set_ylim(0, 1)
+    for spine in strip.spines.values():
+        spine.set_visible(False)
+    strip.tick_params(colors=INK_2, length=0, labelsize=9)
+
+    fig.text(
+        0.01,
+        0.005,
+        'Walk-forward alert (seed 0), refit monthly on past data only. Shaded: crises in the '
+        'price-only benchmark, which no detector sees.',
+        color=INK_2,
+        fontsize=8,
+    )
+    _save(fig, 'alert.png', ticker)
     return fig
