@@ -1,0 +1,13 @@
+market,window,counted,episodes,rivals,verdict,beaten by,crisis min length
+^NDX,all,True,7,37,pass,,5
+^N225,all,True,16,37,pass,,5
+^HSI,all,True,17,37,pass,,5
+^BVSP,all,True,17,37,fail,range rule q=0.95,5
+ETH-USD,all,False,14,37,fail,range rule q=0.9,5
+GLD,all,False,11,37,pass,,5
+^NDX,all,True,2,37,no verdict,range rule q=0.95; Vol20 OR range rule q=0.8 or q=0.95; Vol20 OR range rule q=0.85 or q=0.95; Vol20 OR range rule q=0.9 or q=0.95,20
+^N225,all,True,8,37,pass,,20
+^HSI,all,True,6,37,fail,jump model penalty=5; jump model penalty=10,20
+^BVSP,all,True,4,37,no verdict,range rule q=0.95; GJR-GARCH vol rule q=0.8; GJR-GARCH vol rule q=0.85,20
+ETH-USD,all,False,2,37,no verdict,,20
+GLD,all,False,2,37,no verdict,,20

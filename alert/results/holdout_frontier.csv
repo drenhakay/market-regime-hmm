@@ -1,0 +1,7 @@
+market,window,counted,episodes,rivals,verdict,beaten by
+^NDX,all,True,4,37,no verdict,
+^N225,all,True,14,37,pass,
+^HSI,all,True,14,37,pass,
+^BVSP,all,True,11,37,pass,
+ETH-USD,all,False,5,37,fail,range rule q=0.9
+GLD,all,False,7,37,pass,

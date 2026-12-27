@@ -1,0 +1,229 @@
+market,window,detector,verdict
+^NDX,all,HMM alert (frozen),no verdict
+^NDX,all,Hamilton switching model,no verdict
+^NDX,all,Vol20 rule q=0.8,no verdict
+^NDX,all,Vol20 rule q=0.85,no verdict
+^NDX,all,Vol20 rule q=0.9,no verdict
+^NDX,all,Vol20 rule q=0.95,no verdict
+^NDX,all,Vol20 rule q=0.975,no verdict
+^NDX,all,range rule q=0.8,no verdict
+^NDX,all,range rule q=0.85,no verdict
+^NDX,all,range rule q=0.9,no verdict
+^NDX,all,range rule q=0.95,no verdict
+^NDX,all,range rule q=0.975,no verdict
+^NDX,all,EWMA vol rule q=0.8,no verdict
+^NDX,all,EWMA vol rule q=0.85,no verdict
+^NDX,all,EWMA vol rule q=0.9,no verdict
+^NDX,all,EWMA vol rule q=0.95,no verdict
+^NDX,all,EWMA vol rule q=0.975,no verdict
+^NDX,all,EWMA range vol rule q=0.8,no verdict
+^NDX,all,EWMA range vol rule q=0.85,no verdict
+^NDX,all,EWMA range vol rule q=0.9,no verdict
+^NDX,all,EWMA range vol rule q=0.95,no verdict
+^NDX,all,EWMA range vol rule q=0.975,no verdict
+^NDX,all,GJR-GARCH vol rule q=0.8,no verdict
+^NDX,all,GJR-GARCH vol rule q=0.85,no verdict
+^NDX,all,GJR-GARCH vol rule q=0.9,no verdict
+^NDX,all,GJR-GARCH vol rule q=0.95,no verdict
+^NDX,all,GJR-GARCH vol rule q=0.975,no verdict
+^NDX,all,Vol20 OR range rule q=0.8 or q=0.95,no verdict
+^NDX,all,Vol20 OR range rule q=0.8 or q=0.975,no verdict
+^NDX,all,Vol20 OR range rule q=0.85 or q=0.95,no verdict
+^NDX,all,Vol20 OR range rule q=0.85 or q=0.975,no verdict
+^NDX,all,Vol20 OR range rule q=0.9 or q=0.95,no verdict
+^NDX,all,Vol20 OR range rule q=0.9 or q=0.975,no verdict
+^NDX,all,jump model penalty=0,no verdict
+^NDX,all,jump model penalty=5,no verdict
+^NDX,all,jump model penalty=10,no verdict
+^NDX,all,jump model penalty=20,no verdict
+^NDX,all,jump model penalty=50,no verdict
+^N225,all,HMM alert (frozen),pass
+^N225,all,Hamilton switching model,fail
+^N225,all,Vol20 rule q=0.8,fail
+^N225,all,Vol20 rule q=0.85,fail
+^N225,all,Vol20 rule q=0.9,fail
+^N225,all,Vol20 rule q=0.95,pass
+^N225,all,Vol20 rule q=0.975,pass
+^N225,all,range rule q=0.8,fail
+^N225,all,range rule q=0.85,fail
+^N225,all,range rule q=0.9,fail
+^N225,all,range rule q=0.95,pass
+^N225,all,range rule q=0.975,pass
+^N225,all,EWMA vol rule q=0.8,fail
+^N225,all,EWMA vol rule q=0.85,fail
+^N225,all,EWMA vol rule q=0.9,pass
+^N225,all,EWMA vol rule q=0.95,pass
+^N225,all,EWMA vol rule q=0.975,pass
+^N225,all,EWMA range vol rule q=0.8,pass
+^N225,all,EWMA range vol rule q=0.85,pass
+^N225,all,EWMA range vol rule q=0.9,pass
+^N225,all,EWMA range vol rule q=0.95,pass
+^N225,all,EWMA range vol rule q=0.975,pass
+^N225,all,GJR-GARCH vol rule q=0.8,fail
+^N225,all,GJR-GARCH vol rule q=0.85,fail
+^N225,all,GJR-GARCH vol rule q=0.9,pass
+^N225,all,GJR-GARCH vol rule q=0.95,pass
+^N225,all,GJR-GARCH vol rule q=0.975,pass
+^N225,all,Vol20 OR range rule q=0.8 or q=0.95,fail
+^N225,all,Vol20 OR range rule q=0.8 or q=0.975,fail
+^N225,all,Vol20 OR range rule q=0.85 or q=0.95,fail
+^N225,all,Vol20 OR range rule q=0.85 or q=0.975,fail
+^N225,all,Vol20 OR range rule q=0.9 or q=0.95,fail
+^N225,all,Vol20 OR range rule q=0.9 or q=0.975,pass
+^N225,all,jump model penalty=0,fail
+^N225,all,jump model penalty=5,pass
+^N225,all,jump model penalty=10,pass
+^N225,all,jump model penalty=20,pass
+^N225,all,jump model penalty=50,fail
+^HSI,all,HMM alert (frozen),pass
+^HSI,all,Hamilton switching model,fail
+^HSI,all,Vol20 rule q=0.8,fail
+^HSI,all,Vol20 rule q=0.85,fail
+^HSI,all,Vol20 rule q=0.9,pass
+^HSI,all,Vol20 rule q=0.95,fail
+^HSI,all,Vol20 rule q=0.975,pass
+^HSI,all,range rule q=0.8,fail
+^HSI,all,range rule q=0.85,fail
+^HSI,all,range rule q=0.9,pass
+^HSI,all,range rule q=0.95,pass
+^HSI,all,range rule q=0.975,pass
+^HSI,all,EWMA vol rule q=0.8,pass
+^HSI,all,EWMA vol rule q=0.85,pass
+^HSI,all,EWMA vol rule q=0.9,pass
+^HSI,all,EWMA vol rule q=0.95,fail
+^HSI,all,EWMA vol rule q=0.975,pass
+^HSI,all,EWMA range vol rule q=0.8,pass
+^HSI,all,EWMA range vol rule q=0.85,pass
+^HSI,all,EWMA range vol rule q=0.9,pass
+^HSI,all,EWMA range vol rule q=0.95,pass
+^HSI,all,EWMA range vol rule q=0.975,pass
+^HSI,all,GJR-GARCH vol rule q=0.8,pass
+^HSI,all,GJR-GARCH vol rule q=0.85,pass
+^HSI,all,GJR-GARCH vol rule q=0.9,pass
+^HSI,all,GJR-GARCH vol rule q=0.95,pass
+^HSI,all,GJR-GARCH vol rule q=0.975,pass
+^HSI,all,Vol20 OR range rule q=0.8 or q=0.95,fail
+^HSI,all,Vol20 OR range rule q=0.8 or q=0.975,fail
+^HSI,all,Vol20 OR range rule q=0.85 or q=0.95,pass
+^HSI,all,Vol20 OR range rule q=0.85 or q=0.975,pass
+^HSI,all,Vol20 OR range rule q=0.9 or q=0.95,pass
+^HSI,all,Vol20 OR range rule q=0.9 or q=0.975,pass
+^HSI,all,jump model penalty=0,fail
+^HSI,all,jump model penalty=5,pass
+^HSI,all,jump model penalty=10,pass
+^HSI,all,jump model penalty=20,pass
+^HSI,all,jump model penalty=50,pass
+^BVSP,all,HMM alert (frozen),pass
+^BVSP,all,Hamilton switching model,pass
+^BVSP,all,Vol20 rule q=0.8,pass
+^BVSP,all,Vol20 rule q=0.85,pass
+^BVSP,all,Vol20 rule q=0.9,fail
+^BVSP,all,Vol20 rule q=0.95,pass
+^BVSP,all,Vol20 rule q=0.975,fail
+^BVSP,all,range rule q=0.8,fail
+^BVSP,all,range rule q=0.85,fail
+^BVSP,all,range rule q=0.9,pass
+^BVSP,all,range rule q=0.95,pass
+^BVSP,all,range rule q=0.975,pass
+^BVSP,all,EWMA vol rule q=0.8,fail
+^BVSP,all,EWMA vol rule q=0.85,pass
+^BVSP,all,EWMA vol rule q=0.9,fail
+^BVSP,all,EWMA vol rule q=0.95,pass
+^BVSP,all,EWMA vol rule q=0.975,pass
+^BVSP,all,EWMA range vol rule q=0.8,pass
+^BVSP,all,EWMA range vol rule q=0.85,fail
+^BVSP,all,EWMA range vol rule q=0.9,pass
+^BVSP,all,EWMA range vol rule q=0.95,pass
+^BVSP,all,EWMA range vol rule q=0.975,fail
+^BVSP,all,GJR-GARCH vol rule q=0.8,pass
+^BVSP,all,GJR-GARCH vol rule q=0.85,pass
+^BVSP,all,GJR-GARCH vol rule q=0.9,pass
+^BVSP,all,GJR-GARCH vol rule q=0.95,pass
+^BVSP,all,GJR-GARCH vol rule q=0.975,pass
+^BVSP,all,Vol20 OR range rule q=0.8 or q=0.95,fail
+^BVSP,all,Vol20 OR range rule q=0.8 or q=0.975,pass
+^BVSP,all,Vol20 OR range rule q=0.85 or q=0.95,pass
+^BVSP,all,Vol20 OR range rule q=0.85 or q=0.975,pass
+^BVSP,all,Vol20 OR range rule q=0.9 or q=0.95,fail
+^BVSP,all,Vol20 OR range rule q=0.9 or q=0.975,fail
+^BVSP,all,jump model penalty=0,fail
+^BVSP,all,jump model penalty=5,pass
+^BVSP,all,jump model penalty=10,pass
+^BVSP,all,jump model penalty=20,pass
+^BVSP,all,jump model penalty=50,pass
+ETH-USD,all,HMM alert (frozen),fail
+ETH-USD,all,Hamilton switching model,fail
+ETH-USD,all,Vol20 rule q=0.8,fail
+ETH-USD,all,Vol20 rule q=0.85,fail
+ETH-USD,all,Vol20 rule q=0.9,fail
+ETH-USD,all,Vol20 rule q=0.95,pass
+ETH-USD,all,Vol20 rule q=0.975,pass
+ETH-USD,all,range rule q=0.8,fail
+ETH-USD,all,range rule q=0.85,fail
+ETH-USD,all,range rule q=0.9,pass
+ETH-USD,all,range rule q=0.95,pass
+ETH-USD,all,range rule q=0.975,pass
+ETH-USD,all,EWMA vol rule q=0.8,fail
+ETH-USD,all,EWMA vol rule q=0.85,pass
+ETH-USD,all,EWMA vol rule q=0.9,pass
+ETH-USD,all,EWMA vol rule q=0.95,pass
+ETH-USD,all,EWMA vol rule q=0.975,pass
+ETH-USD,all,EWMA range vol rule q=0.8,pass
+ETH-USD,all,EWMA range vol rule q=0.85,pass
+ETH-USD,all,EWMA range vol rule q=0.9,pass
+ETH-USD,all,EWMA range vol rule q=0.95,fail
+ETH-USD,all,EWMA range vol rule q=0.975,pass
+ETH-USD,all,GJR-GARCH vol rule q=0.8,pass
+ETH-USD,all,GJR-GARCH vol rule q=0.85,pass
+ETH-USD,all,GJR-GARCH vol rule q=0.9,pass
+ETH-USD,all,GJR-GARCH vol rule q=0.95,pass
+ETH-USD,all,GJR-GARCH vol rule q=0.975,pass
+ETH-USD,all,Vol20 OR range rule q=0.8 or q=0.95,fail
+ETH-USD,all,Vol20 OR range rule q=0.8 or q=0.975,fail
+ETH-USD,all,Vol20 OR range rule q=0.85 or q=0.95,fail
+ETH-USD,all,Vol20 OR range rule q=0.85 or q=0.975,fail
+ETH-USD,all,Vol20 OR range rule q=0.9 or q=0.95,fail
+ETH-USD,all,Vol20 OR range rule q=0.9 or q=0.975,fail
+ETH-USD,all,jump model penalty=0,fail
+ETH-USD,all,jump model penalty=5,fail
+ETH-USD,all,jump model penalty=10,fail
+ETH-USD,all,jump model penalty=20,pass
+ETH-USD,all,jump model penalty=50,pass
+GLD,all,HMM alert (frozen),pass
+GLD,all,Hamilton switching model,fail
+GLD,all,Vol20 rule q=0.8,fail
+GLD,all,Vol20 rule q=0.85,fail
+GLD,all,Vol20 rule q=0.9,pass
+GLD,all,Vol20 rule q=0.95,fail
+GLD,all,Vol20 rule q=0.975,fail
+GLD,all,range rule q=0.8,fail
+GLD,all,range rule q=0.85,fail
+GLD,all,range rule q=0.9,pass
+GLD,all,range rule q=0.95,pass
+GLD,all,range rule q=0.975,pass
+GLD,all,EWMA vol rule q=0.8,pass
+GLD,all,EWMA vol rule q=0.85,pass
+GLD,all,EWMA vol rule q=0.9,pass
+GLD,all,EWMA vol rule q=0.95,pass
+GLD,all,EWMA vol rule q=0.975,pass
+GLD,all,EWMA range vol rule q=0.8,pass
+GLD,all,EWMA range vol rule q=0.85,pass
+GLD,all,EWMA range vol rule q=0.9,fail
+GLD,all,EWMA range vol rule q=0.95,fail
+GLD,all,EWMA range vol rule q=0.975,fail
+GLD,all,GJR-GARCH vol rule q=0.8,pass
+GLD,all,GJR-GARCH vol rule q=0.85,fail
+GLD,all,GJR-GARCH vol rule q=0.9,fail
+GLD,all,GJR-GARCH vol rule q=0.95,pass
+GLD,all,GJR-GARCH vol rule q=0.975,pass
+GLD,all,Vol20 OR range rule q=0.8 or q=0.95,fail
+GLD,all,Vol20 OR range rule q=0.8 or q=0.975,fail
+GLD,all,Vol20 OR range rule q=0.85 or q=0.95,fail
+GLD,all,Vol20 OR range rule q=0.85 or q=0.975,fail
+GLD,all,Vol20 OR range rule q=0.9 or q=0.95,pass
+GLD,all,Vol20 OR range rule q=0.9 or q=0.975,pass
+GLD,all,jump model penalty=0,fail
+GLD,all,jump model penalty=5,pass
+GLD,all,jump model penalty=10,pass
+GLD,all,jump model penalty=20,pass
+GLD,all,jump model penalty=50,fail

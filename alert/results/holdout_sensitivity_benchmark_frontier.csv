@@ -1,0 +1,19 @@
+market,window,counted,episodes,rivals,verdict,beaten by,benchmark
+^NDX,all,True,18,37,pass,,range q=0.8
+^N225,all,True,20,37,fail,Vol20 OR range rule q=0.85 or q=0.975; Vol20 OR range rule q=0.9 or q=0.975,range q=0.8
+^HSI,all,True,20,37,pass,,range q=0.8
+^BVSP,all,True,23,37,fail,range rule q=0.95; GJR-GARCH vol rule q=0.8; Vol20 OR range rule q=0.8 or q=0.95; Vol20 OR range rule q=0.85 or q=0.95; Vol20 OR range rule q=0.9 or q=0.95,range q=0.8
+ETH-USD,all,False,14,37,fail,range rule q=0.9,range q=0.8
+GLD,all,False,20,37,pass,,range q=0.8
+^NDX,all,True,2,37,no verdict,,range q=0.95
+^N225,all,True,11,37,fail,Vol20 rule q=0.85; EWMA vol rule q=0.85; EWMA range vol rule q=0.8,range q=0.95
+^HSI,all,True,7,37,pass,,range q=0.95
+^BVSP,all,True,6,37,fail,GJR-GARCH vol rule q=0.8; GJR-GARCH vol rule q=0.85; GJR-GARCH vol rule q=0.9; Vol20 OR range rule q=0.8 or q=0.975,range q=0.95
+ETH-USD,all,False,2,37,no verdict,,range q=0.95
+GLD,all,False,5,37,fail,Vol20 rule q=0.8; Vol20 OR range rule q=0.8 or q=0.975,range q=0.95
+^NDX,all,True,6,37,fail,GJR-GARCH vol rule q=0.85,close-to-close q=0.9
+^N225,all,True,16,37,fail,EWMA vol rule q=0.85; EWMA range vol rule q=0.8; EWMA range vol rule q=0.85; Vol20 OR range rule q=0.85 or q=0.975,close-to-close q=0.9
+^HSI,all,True,13,37,fail,EWMA vol rule q=0.8,close-to-close q=0.9
+^BVSP,all,True,11,37,pass,,close-to-close q=0.9
+ETH-USD,all,False,6,37,fail,range rule q=0.9,close-to-close q=0.9
+GLD,all,False,10,37,pass,,close-to-close q=0.9

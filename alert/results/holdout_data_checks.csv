@@ -1,0 +1,7 @@
+market,sha256,first,last,rows,duplicate dates,missing or non-positive,high or low widened,zero range kept,gaps over 10 days,longest gap (days),unchanged closes,flag: zero range over 1%,flag: gap over 10 days
+^NDX,a0b514261d6176a47c22a71a985ccb58a7a0aaf6ea90e9d0fcfab43699ac918f,2000-01-03,2026-09-09,6711,0,0,0,0,0,7,4,False,False
+^N225,c8b0dfaa0a08d4475dd80113bd9498f34824c7ca02505a415f5409b1a0502699,2000-01-04,2026-09-09,6537,0,0,0,1,1,11,1,False,True
+^HSI,78adf6c58eab3e686b8a205d8d8c44c6b3380e70e6f802e704d0d43e845efdc2,2000-01-03,2026-09-09,6575,0,0,0,0,0,6,0,False,False
+^BVSP,f00977fd8a75b1cd56bc7b9bd7f5f65bf15bbcc27737aa5e0233e5404f9103e5,2000-01-03,2026-09-09,6613,0,0,0,0,0,6,4,False,False
+ETH-USD,5e6366421e666c3cb5d284338a12082d2c7bb10e2ad3be1aa68a27c9020b059e,2017-11-09,2026-09-09,3227,0,0,0,0,0,1,0,False,False
+GLD,533578bbeecc7743c09ad5c17775a6f0f8a03695d7f546c6bedd0e1942fbc523,2004-11-18,2026-09-09,5485,0,0,0,0,0,5,20,False,False
